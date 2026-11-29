@@ -34,6 +34,14 @@ CryptoPulse stores report source content as Markdown and publishes a disposable 
 
 The reports remain demonstration material. Their existence in the repository does not establish that every statement is accurate, current or supported.
 
+### Deterministic daily reports
+
+Stage 4 now publishes one deterministic daily demo summary from source
+observations qualifying on protected main as of the fixed UTC cut-off.
+Missing and degraded hours remain visible rather than interpolated. This
+is evidence consolidation, not investment research, financial advice or a
+trading signal; workflow ingestion success alone is not report eligibility.
+
 ### Deterministic temporal evidence
 
 The current public product includes one bounded deterministic temporal-evidence surface for:
@@ -82,7 +90,10 @@ CryptoPulse should not currently be presented as:
 - a portfolio-management product;
 - a source of guaranteed accurate, current or profitable market conclusions.
 
-The deterministic publication control plane delivered in Phase 14 also remains at its safe inert boundary. Live pilot publication, recurring deterministic publication and the deferred production stale-base proof are not part of the current product claim.
+Phase 14's original inert publication state was superseded by Stage 4's
+separately authorised deterministic daily cutover. Recurring publication is
+observable in GitHub; unqualified scientific significance and unsupported
+market claims remain outside the product boundary.
 
 ## Product principles
 

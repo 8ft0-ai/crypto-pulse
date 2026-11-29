@@ -1,6 +1,8 @@
 name: Build trusted-main source-evidence candidate
 
 on:
+  # Historical reconciliation is manual; routine source-only promotion uses
+  # ingest-crypto-sources.yml rather than this recovery workflow.
   workflow_dispatch:
     inputs:
       expected_main_sha:
@@ -12,9 +14,6 @@ on:
         required: false
         default: ""
         type: string
-  schedule:
-    - cron: "47 0 * * *"
-    - cron: "47 12 * * *"
 
 permissions: {}
 
@@ -26,8 +25,8 @@ env:
   SOURCE_WORKFLOW_PATH: .github/workflows/ingest-crypto-sources.yml
   CANDIDATE_BRANCH: automation/source-evidence-accumulation
   PREPARED_BUNDLE_NAME: trusted-main-source-evidence-candidate-${{ github.run_id }}-${{ github.run_attempt }}
-  EXPECTED_MAIN_SHA: ${{ github.event_name == 'schedule' && github.sha || inputs.expected_main_sha }}
-  RECOVERY_COMMENT_IDS: ${{ github.event_name == 'workflow_dispatch' && inputs.recovery_comment_ids || '' }}
+  EXPECTED_MAIN_SHA: ${{ inputs.expected_main_sha }}
+  RECOVERY_COMMENT_IDS: ${{ inputs.recovery_comment_ids || '' }}
 
 jobs:
   prepare:
@@ -49,14 +48,10 @@ jobs:
           EXPECTED_MAIN_SHA: ${{ env.EXPECTED_MAIN_SHA }}
         run: |
           set -euo pipefail
-          [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" || "$GITHUB_EVENT_NAME" == "schedule" ]]
+          [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]
           [[ "$GITHUB_REF" == "refs/heads/main" ]]
           [[ "$EXPECTED_MAIN_SHA" =~ ^[0-9a-f]{40}$ ]]
           [[ "$GITHUB_SHA" == "$EXPECTED_MAIN_SHA" ]]
-          if [[ "$GITHUB_EVENT_NAME" == "schedule" ]]; then
-            [[ "$EXPECTED_MAIN_SHA" == "$GITHUB_SHA" ]]
-            [[ -z "$RECOVERY_COMMENT_IDS" ]]
-          fi
           live_main="$(gh api "/repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')"
           [[ "$live_main" == "$EXPECTED_MAIN_SHA" ]]
 
@@ -501,14 +496,10 @@ jobs:
           EXPECTED_MAIN_SHA: ${{ env.EXPECTED_MAIN_SHA }}
         run: |
           set -euo pipefail
-          [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" || "$GITHUB_EVENT_NAME" == "schedule" ]]
+          [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]
           [[ "$GITHUB_REF" == "refs/heads/main" ]]
           [[ "$EXPECTED_MAIN_SHA" =~ ^[0-9a-f]{40}$ ]]
           [[ "$GITHUB_SHA" == "$EXPECTED_MAIN_SHA" ]]
-          if [[ "$GITHUB_EVENT_NAME" == "schedule" ]]; then
-            [[ "$EXPECTED_MAIN_SHA" == "$GITHUB_SHA" ]]
-            [[ -z "$RECOVERY_COMMENT_IDS" ]]
-          fi
           live_main="$(gh api "/repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')"
           [[ "$live_main" == "$EXPECTED_MAIN_SHA" ]]
 

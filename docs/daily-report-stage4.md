@@ -1,10 +1,84 @@
-# Stage 4B daily evidence and Stage 4C cutover preparation
+# Stage 4 daily evidence and operational cutover
 
-Stage 4B's manual daily generation, immutable attestation and independent
-read-only gate were accepted in November 2026. The Stage 4C integration
-prepares a scheduled generator and independently authorised merge route,
-but **neither is activated by merging this code**. Hourly source ingestion
-and hourly publication remain unchanged until separately authorised cutover.
+Stage 4B's manual daily pilot and independent gate were accepted in November
+2026. Stage 4C was subsequently activated under separate authority. GitHub
+evidence through 28 November shows hourly externally dispatched ingestion,
+validated source-only protected-main promotion, one deterministic daily report,
+an independent publication gate and Pages delivery. Cloudflare dispatch logs
+and billed GitHub minutes are not independently established by this evidence.
+
+Pre-activation controls below are preserved as cutover history and rollback
+requirements, not statements that production is still disabled.
+
+## GitHub operating scorecard (29 November 2026)
+
+| UTC date | Actions runs | Daily report |
+| --- | ---: | --- |
+| 22 Nov — baseline | 174 | Previous hourly publication path |
+| 25 Nov — transition | 164 | 21/24; missing 16:00, 20:00, 23:00 |
+| 26 Nov | 63 | 24/24 |
+| 27 Nov | 58 | 24/24 |
+| 28 Nov | 57 | 24/24 |
+
+There were 116 fewer workflow runs (66.7%) on 27 November than the 22
+November baseline. Separately, summed executed GitHub job start-to-end
+durations were approximately **292.2 minutes** (22 Nov) and **284.9 minutes**
+(27 Nov), a 2.5% reduction; these are not rounded billable minutes. Routine
+source-only PRs still trigger full unit tests and a site build. A narrowly
+scoped CI fast path could reduce that cost, subject to independent validation.
+
+The obsolete historical-evidence candidate workflow's automatic 00:47 and
+12:47 UTC schedules have continued failing: both scheduled runs failed on
+27 November, and both scheduled runs plus one manual dispatch failed on
+28 November. Stage 4C source-only promotion supersedes routine accumulation,
+not historical reconciliation. Remove only those automatic schedules in a
+separately reviewed PR; preserve its explicit manual workflow_dispatch.
+
+### Seven-day reliability — PARTIAL, not GO
+
+For 21–27 November the observed GitHub ingestion-workflow history was
+167 successes across 168 expected UTC hours, with no ingestion run at
+25 November 16:00 UTC. Acceptance under
+[#564](https://github.com/8ft0-ai/crypto-pulse/issues/564) still requires
+**160/168 unique valid-ok accepted-hour receipts uploaded by :30**,
+zero duplicates, exact source-quality and SHA-256 verification, reconciliation
+of Cloudflare dispatch with run IDs/attempts, rollback readiness and no
+routine manual intervention. Workflow success is not equivalent to that proof.
+Do not backfill, substitute a later observation or automatically restart the
+seven-day trial.
+
+The other two missing 25 November daily-report hours did have successful
+ingestion runs and timely accepted-hour artefacts:
+**20:00** [run #45691814265](https://github.com/8ft0-ai/crypto-pulse/actions/runs/45691814265)
+uploaded `crypto-hour-accepted-20261125T20` at **20:07:41 UTC**;
+**23:00** [run #45718806649](https://github.com/8ft0-ai/crypto-pulse/actions/runs/45718806649)
+uploaded `crypto-hour-accepted-20261125T23` at **23:07:24 UTC**.
+Neither exact source path was in the protected-main ancestor fixed at
+26 November 01:00 UTC for the 25 November report. Their candidate content
+must not be treated as retroactive daily-report eligibility.
+
+### Superseded PRs — keep source evidence distinct from publication
+
+| PR | Preserved candidate head | Recommended treatment |
+| --- | --- | --- |
+| [#178](https://github.com/8ft0-ai/crypto-pulse/pull/178) | `dc390078d4e4133c60e7ec6579018ddce4c85e7b` | Rolling source snapshot for 25 Nov 23:00; retain evidence, then close without merge |
+| [#767](https://github.com/8ft0-ai/crypto-pulse/pull/767) | `8be137b4d92bff8ade6f2a51b27cedf5e9a69486` | Obsolete hourly source/report; retain evidence, then close without merge |
+| [#773](https://github.com/8ft0-ai/crypto-pulse/pull/773) | `d275701ea2c9eb3e121bda8532fb29c9b4d1cd31` | Accepted non-publishing Stage 4B pilot; retain run and attestation, then close without merge |
+| [#793](https://github.com/8ft0-ai/crypto-pulse/pull/793) | `a26f3f699e05d17f314aa1e6637e226b90c7b7dc` | Obsolete hourly source/report for 25 Nov 20:00; retain evidence, then close without merge |
+
+The six candidate source/report paths remain absent from protected main.
+Candidate commits and their blobs were retrievable at review, but are not
+retrospective protected-main evidence. Closure is separately authorised;
+this cleanup does not merge or close any of these PRs.
+
+Rollback retains the former hourly generator for separately authorised
+reactivation. The manual historical-candidate route remains available with
+a pinned main SHA. Never rewrite archived reports or change App credentials.
+Once operational close-out is defensible, Stage 5 can use existing editorial
+issue [#651](https://github.com/8ft0-ai/crypto-pulse/issues/651).
+Do not assert 30-day market significance until
+[#660](https://github.com/8ft0-ai/crypto-pulse/issues/660)
+has satisfied its scientific requirements.
 
 ## Frozen UTC-day contract
 
@@ -44,9 +118,9 @@ push filter now includes daily Markdown paths.
 ## Daily publication interfaces
 
 The workflow `.github/workflows/generate-daily-crypto-report.yml`
-accepts a manually selected UTC reporting date, or, once Stage 4C recurring
-activation is separately authorised, selects the previous UTC day at the
-prepared 01:17 UTC schedule (after the immutable D+1 01:00 UTC cut-off).
+accepts a manually selected UTC reporting date, or in activated recurring
+production operation selects the previous UTC day at 01:17 UTC (after the
+immutable D+1 01:00 UTC cut-off).
 The scheduled job is **skipped** unless repository variable
 `CRYPTO_DAILY_PROMOTION_MODE` is explicitly set to `enabled`.
 The workflow validates source eligibility and duplicates, replays the
@@ -97,7 +171,7 @@ Stage 4B's non-publishing live pilot produced App-authored draft PR #773 for
 #45523100564 and independent read-only gate #45523649167). The gate returned
 GO, while its privileged merge jobs were correctly skipped. The report digest
 was `44c042545b82c146284ba481f5c72abce464a778e7242178e9d8a9be1b744ab4`.
-No daily report was promoted to protected main. Its original base is stale;
+No daily report was promoted to protected main **by that pilot**. Its original base is stale;
 do not treat the older accepted attestation as current merge authority.
 
 Daily eligibility uses the previously accepted first-parent protected-main
@@ -119,11 +193,12 @@ PR #747 promoted 25 independently reconciled historical source blobs to
 protected main and PR #668 was closed without merge. Observations admitted
 after the original reporting day cut-off do not retroactively qualify for
 that original daily report. This does not qualify a 30-day scientific
-baseline. Keep hourly ingestion, hourly publication and rolling source
-PR mechanisms in place until separately authorised controlled cutover.
+baseline. Maintaining the legacy hourly publication and rolling source PR
+routes was a **pre-cutover** requirement; Stage 4C subsequently replaced
+routine publication with source-only promotion plus one daily report.
 
-The Stage 4C code prepares a route through the existing gate, but this
-code-only PR does not authorise or perform a live publication. A fresh,
+The Stage 4C code originally prepared the route through the existing gate;
+merging that code did not itself authorise live publication. At cutover a fresh,
 current-main-bound candidate and independently successful read-only gate,
 explicit pilot-mode promotion authorisation, protected-main readback and
 external Pages verification are required before the first live report is
