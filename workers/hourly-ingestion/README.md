@@ -1,8 +1,9 @@
 # CryptoPulse hourly ingestion trigger (#564)
 
-**Status: repository implementation only — NOT DEPLOYED.** This directory does not authorise
-Cloudflare provisioning, a GitHub credential, disabling the existing GitHub schedule, or
-changing publication activation. Issue #561 independently governs recurring public reports.
+**Status: hourly GitHub-dispatch operation observed 21–28 November 2026;
+Cloudflare-side schedule and log reconciliation remain unverified.** This
+document does not authorise new credentials, live scheduling changes or
+publication cutover. Issue #561 governs publication separately.
 
 ## Runtime contract
 
@@ -22,33 +23,37 @@ changing publication activation. Issue #561 independently governs recurring publ
   trigger a second dispatch.
 - Existing workflow concurrency serialises hour checks; a per-hour Actions artifact named
   `crypto-hour-accepted-YYYYMMDDTHH` is emitted **only after** `valid-ok` validation,
-  matching capture time, snapshot commit, immutable publication-intent upload and successful
-  rolling-branch push. A duplicate, ambiguous or incomplete artifact read fails closed.
+  matching capture time, snapshot commit and immutable publication-intent
+  upload. Under source-only mode the rolling PR push is skipped and a
+  separately gated source-only job performs protected-main promotion.
+  Duplicate, ambiguous or incomplete artefact reads fail closed.
 - Rolling PR editing is best-effort after source provenance is durable; its outcome is
   recorded in the acceptance receipt. It is **not** publication authority.
-- Externally dispatched ingestion is explicitly excluded by the deterministic-publication
-  workflow's source-event gate. The former one-shot pilot and GitHub schedule remain
-  unchanged until separately authorised.
+- Externally dispatched ingestion is excluded from the old hourly-report
+  publication gate. The ingestion workflow now has bounded workflow_dispatch
+  only, with no competing GitHub hourly cron.
 
-## Pre-activation verification
+## Operational and rollback checks
 
 ```sh
 node --test workers/hourly-ingestion/worker.test.mjs
 ./tools/dev/cp-dev check
 ```
 
-Verify current #561 pilot state, one primary scheduler, the dedicated GitHub token's
-repository scope, Cloudflare account/Free quota, log retention, GitHub Actions usage, off-switch
-and no secret exposure before separately authorising deployment or cutover. Do not run a live
-dispatch just to test a source-only PR.
+Before any separately authorised scheduling change, verify one primary
+scheduler, token scope, Cloudflare quota/log retention, Actions usage,
+off-switch and no credential exposure. Do not dispatch a live run merely
+to test a source-only PR.
 
-## Seven-day operational acceptance — not started
+## Seven-day operational acceptance — PARTIAL
 
-Freeze the **first** intended UTC hour before enabling the trigger; observe the next **168
-consecutive slots**. Every slot begins at `:07`; count it on time only if a **unique**
-`valid-ok` acceptance artifact has been uploaded by **:30** UTC of that hour. Use the
-GitHub artifact's server `created_at` timestamp as the final acceptance time, **not** the
-receipt's earlier `receipt_prepared_at_utc` value.
+For 21–27 November, 167 of 168 expected hourly GitHub ingestion workflows
+succeeded; no ingestion run exists for 25 November 16:00 UTC. This does not
+prove the frozen requirement of **160/168** unique valid-ok receipts uploaded
+by **:30 UTC** (using GitHub artefact server `created_at`, not
+`receipt_prepared_at_utc`), nor prove zero duplicates or exact Cloudflare
+dispatch reconciliation. The existing window is retained; no automatic
+replacement trial is authorised.
 
 For each slot, reconcile the Cloudflare log record (`intended_hour_utc`,
 `correlation_id`, outcome), a GitHub workflow run ID and attempt (including failed,
@@ -65,5 +70,5 @@ and record actual cost, permissions and failure receipts.
 
 Rollback only with separate authority: stop Cloudflare Cron, reconcile ambiguous/in-flight
 runs, restore the original GitHub schedule if needed, and verify only one primary scheduler.
-Keep #564 open until all seven-day and rollback gates have actual evidence. This repository
-change alone is neither a successful cutover nor an accepted publication service.
+Keep #564 open until the seven-day and rollback gates have actual evidence.
+GitHub-only operations are not independent Cloudflare scheduler acceptance.
