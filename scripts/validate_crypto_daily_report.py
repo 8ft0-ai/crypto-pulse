@@ -9,7 +9,9 @@ from pathlib import Path
 
 import yaml
 
-from generate_crypto_daily_report import DailyReportError, evidence, render, source_commit
+from generate_crypto_daily_report import (
+    DailyReportError, archived_legacy_bytes, evidence, render_current, source_commit,
+)
 from validate_crypto_snapshot import ValidationError, load_config
 
 
@@ -46,7 +48,10 @@ def validate_daily(path: Path, root: Path) -> None:
         file.write_bytes(git(root, "show", f"{sha}:config/crypto_sources.yml"))
         config = load_config(file)
     records = evidence(root, sha, day, config)
-    if render(day, sha, records).encode("utf-8") != raw:
+    legacy = archived_legacy_bytes(root, day, sha, records)
+    if legacy is not None and raw == legacy:
+        return
+    if render_current(root, day, sha, records, config).encode("utf-8") != raw:
         raise DailyReportError("Candidate bytes differ from independently re-rendered protected-main evidence")
 
 
