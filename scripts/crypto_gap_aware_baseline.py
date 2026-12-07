@@ -4,6 +4,8 @@ The #660 gate is fixed before ranking; no interpolation or provider-window retur
 """
 from __future__ import annotations
 
+import re
+import subprocess
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
@@ -12,7 +14,16 @@ from tempfile import TemporaryDirectory
 from resolve_crypto_observation_hour_adjacency import (
     ObservationHourPopulationError,
     _identity_is_consistent,
-    load_observation_hour_population,
+    _candidate_paths,
+    _git_executable,
+    _git_environment,
+    _git_text,
+    _git_blob_sha,
+    _parse_payload,
+    _parse_slot,
+    _canonical_slot,
+    _GIT_TIMEOUT_SECONDS,
+    GIT_SHA1_RE,
 )
 from validate_crypto_observation_hour import validate_observation_hour
 from validate_crypto_snapshot import ValidationError
@@ -71,13 +82,130 @@ def qualified_prices(snapshot, slot):
     return points
 
 
+def _read_batch(root, requests):
+    """Read immutable Git blobs without modifying the authenticated Phase 13 module."""
+    try:
+        result = subprocess.run(
+            [_git_executable(), "-C", str(root), "cat-file", "--batch"],
+            input=requests, capture_output=True, env=_git_environment(),
+            shell=False, check=False, timeout=_GIT_TIMEOUT_SECONDS,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise ObservationHourPopulationError("Git batch read timed out") from exc
+    if result.returncode:
+        raise ObservationHourPopulationError("Git batch read failed")
+    return result.stdout
+
+
+def _batched_snapshot_bytes(repository_root: Path, commit_sha: str, paths: list[str]):
+    """Read small batches from the same immutable tree, checking Git's framing.
+
+    Enumerating every assertion still detects misfiled duplicates and malformed
+    slot claims outside the requested window; only in-window blobs are retained.
+    """
+    batch_size = 64
+    for start in range(0, len(paths), batch_size):
+        batch = paths[start:start + batch_size]
+        if any("\n" in path or "\r" in path for path in batch):
+            raise ObservationHourPopulationError("snapshot path is unsafe for Git batch protocol")
+        requests = "".join(f"{commit_sha}:{path}\n" for path in batch).encode("utf-8")
+        data = _read_batch(repository_root, requests)
+        pos = 0
+        for path in batch:
+            end = data.find(b"\n", pos)
+            if end < 0:
+                raise ObservationHourPopulationError("incomplete Git batch header")
+            fields = data[pos:end].split(b" ")
+            if (len(fields) != 3 or re.fullmatch(rb"[0-9a-f]{40}", fields[0]) is None
+                    or fields[1] != b"blob" or not fields[2].isdigit()):
+                raise ObservationHourPopulationError("invalid Git batch blob header")
+            size = int(fields[2])
+            first, last = end + 1, end + 1 + size
+            if last >= len(data) or data[last:last + 1] != b"\n":
+                raise ObservationHourPopulationError("incomplete Git batch blob")
+            raw = data[first:last]
+            if _git_blob_sha(raw) != fields[0].decode("ascii"):
+                raise ObservationHourPopulationError("Git batch blob digest mismatch")
+            pos = last + 1
+            yield path, raw
+        if pos != len(data):
+            raise ObservationHourPopulationError("unexpected Git batch trailing data")
+
+
+def _load_observation_hour_population_exact(
+    repository_root: Path,
+    commit_sha: str,
+    slot_range: tuple[datetime, datetime],
+) -> dict[str, list[tuple[str, bytes, dict[str, Any]]]]:
+    indexed: dict[str, list[tuple[str, bytes, dict[str, Any]]]] = {}
+    try:
+        paths = _candidate_paths(repository_root, commit_sha)
+        for path, raw in _batched_snapshot_bytes(repository_root, commit_sha, paths):
+            payload = _parse_payload(raw)
+            if payload is None:
+                if b'"observation_hour_utc"' in raw:
+                    raise ObservationHourPopulationError(
+                        f"asserted observation-hour candidate is malformed: {path}"
+                    )
+                continue
+            run = payload.get("run")
+            if not isinstance(run, dict) or "observation_hour_utc" not in run:
+                continue
+            slot_value = run.get("observation_hour_utc")
+            try:
+                slot = _parse_slot(slot_value)
+                canonical = _canonical_slot(slot)
+            except ValueError as exc:
+                raise ObservationHourPopulationError(
+                    f"asserted observation-hour candidate is unorderable: {path}"
+                ) from exc
+            if slot_range[0] <= slot <= slot_range[1]:
+                indexed.setdefault(canonical, []).append((path, raw, payload))
+        return indexed
+    except ObservationHourPopulationError:
+        raise
+    except (OSError, RuntimeError, UnicodeDecodeError) as exc:
+        raise RuntimeError("observation-hour candidate set could not be enumerated") from exc
+
+
+def load_window_population(
+    repository_root: Path,
+    commit_sha: str,
+    *,
+    slot_range: tuple[datetime, datetime],
+) -> dict[str, list[tuple[str, bytes, dict[str, Any]]]]:
+    """Apply the canonical Phase 13 assertion rules to batched immutable reads.
+
+    Preserve global malformed-assertion detection and in-window duplicates.
+    Keep only the inclusive UTC window; the Phase 13 identity code is untouched.
+    """
+
+    root = Path(repository_root)
+    if not isinstance(commit_sha, str) or GIT_SHA1_RE.fullmatch(commit_sha) is None:
+        raise ObservationHourPopulationError("commit must be an exact lower-case Git SHA-1")
+    try:
+        root = root.resolve(strict=True)
+        if Path(_git_text(root, "rev-parse", "--show-toplevel")).resolve(strict=True) != root:
+            raise ObservationHourPopulationError("repository root is not the Git toplevel")
+        resolved = _git_text(root, "rev-parse", "--verify", f"{commit_sha}^{{commit}}").lower()
+        if resolved != commit_sha:
+            raise ObservationHourPopulationError("commit does not resolve exactly")
+        return _load_observation_hour_population_exact(root, resolved, slot_range)
+    except ObservationHourPopulationError:
+        raise
+    except (OSError, RuntimeError, UnicodeDecodeError) as exc:
+        raise ObservationHourPopulationError(
+            "observation-hour candidate set could not be enumerated"
+        ) from exc
+
+
 def load_points(root, sha, focal, config):
     """Use the shared canonical population and pinned source configuration.
 
     Ambiguous, invalid, degraded and absent slots supply no points. A population
     enumeration failure is not represented as zero coverage.
     """
-    population = load_observation_hour_population(
+    population = load_window_population(
         root, sha, slot_range=(focal - (EXPECTED + 1) * HOUR, focal)
     )
     points = {}

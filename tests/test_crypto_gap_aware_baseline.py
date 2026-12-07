@@ -106,6 +106,10 @@ class GapAwareBaselineTests(unittest.TestCase):
             self.assertIsNone(baseline.pair(points, RECOVERY, symbol))
             self.assertIsNotNone(baseline.pair(points, RECOVERY + HOUR, symbol))
 
+    def test_frozen_phase13_source_identity(self):
+        raw = Path(adjacency.__file__).read_bytes()
+        self.assertEqual(adjacency._git_blob_sha(raw), "d7ca33806c1d2cdbf113c40d0b158efdabfe4ca9")
+
     def test_historical_timestamp_offsets_and_unqualified_values(self):
         path = ROOT / "data/crypto/hourly/2026/12/05/0807_AEDT_source_snapshot.json"
         snapshot = json.loads(path.read_text())
@@ -160,13 +164,18 @@ class GapAwareBaselineTests(unittest.TestCase):
             git("update-ref", "refs/remotes/origin/main", sha)
             config = load_config(config_path)
 
-            with patch.object(adjacency, "_git", wraps=adjacency._git) as calls:
+            with (patch.object(baseline, "_read_batch", wraps=baseline._read_batch) as calls,
+                  patch.object(adjacency, "_bytes_at_commit", wraps=adjacency._bytes_at_commit) as single):
                 points = baseline.load_points(root, sha, FOCAL, config)
-            batch_calls = [call for call in calls.call_args_list
-                           if call.args[1:3] == ("cat-file", "--batch")]
-            self.assertEqual(len(batch_calls), 2)
-            self.assertFalse(any(call.args[1:3] == ("cat-file", "blob")
-                                 for call in calls.call_args_list))
+            self.assertEqual(calls.call_count, 2)
+            self.assertEqual([len(call.args[1].splitlines()) for call in calls.call_args_list], [64, 9])
+            single.assert_not_called()
+            # Compare the new bounded index against the unchanged canonical loader.
+            canonical = adjacency.load_observation_hour_population(root, sha)
+            bounded = baseline.load_window_population(root, sha, slot_range=(FOCAL - 721 * HOUR, FOCAL))
+            expected = {key: value for key, value in canonical.items()
+                        if FOCAL - 721 * HOUR <= baseline.utc(key) <= FOCAL}
+            self.assertEqual(bounded, expected)
             self.assertEqual(set(points), {START - HOUR, RECOVERY, RECOVERY + HOUR})
             for symbol in baseline.ASSETS:
                 self.assertIsNone(baseline.pair(points, RECOVERY, symbol))
