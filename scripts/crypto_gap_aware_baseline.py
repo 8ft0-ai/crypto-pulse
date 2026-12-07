@@ -28,9 +28,12 @@ MAX_GAP = 3
 
 
 def utc(value):
-    if not isinstance(value, str) or not value.endswith("Z"):
-        raise ValueError("UTC timestamp required")
-    return datetime.fromisoformat(value[:-1] + "+00:00")
+    if not isinstance(value, str):
+        raise ValueError("explicit timestamp required")
+    parsed = datetime.fromisoformat(value[:-1] + "+00:00" if value.endswith("Z") else value)
+    if parsed.utcoffset() is None:
+        raise ValueError("explicit timestamp offset required")
+    return parsed.astimezone(timezone.utc)
 
 
 def stamp(value):
@@ -43,7 +46,10 @@ def qualified_prices(snapshot, slot):
     if (snapshot.get("schema_version") != "0.2" or
             source.get("status") != "ok" or source.get("vs_currency") != "usd"):
         return {}
-    capture = utc(snapshot["run"]["generated_at_utc"])
+    try:
+        capture = utc(snapshot["run"]["generated_at_utc"])
+    except (KeyError, TypeError, ValueError, OverflowError):
+        return {}
     if capture.replace(minute=0, second=0, microsecond=0) != slot:
         return {}
     assets = snapshot.get("market", {}).get("assets")
@@ -58,7 +64,7 @@ def qualified_prices(snapshot, slot):
         try:
             price = Decimal(str(rows[0].get("price_usd")))
             observed = utc(rows[0].get("last_updated"))
-        except (ValueError, TypeError, InvalidOperation):
+        except (ValueError, TypeError, InvalidOperation, OverflowError):
             continue
         if price.is_finite() and price > 0 and observed <= capture:
             points[symbol] = (price, observed)
@@ -71,7 +77,9 @@ def load_points(root, sha, focal, config):
     Ambiguous, invalid, degraded and absent slots supply no points. A population
     enumeration failure is not represented as zero coverage.
     """
-    population = load_observation_hour_population(root, sha)
+    population = load_observation_hour_population(
+        root, sha, slot_range=(focal - (EXPECTED + 1) * HOUR, focal)
+    )
     points = {}
     with TemporaryDirectory(prefix="cryptopulse-baseline-") as tmp:
         target = Path(tmp) / "source_snapshot.json"
@@ -86,7 +94,7 @@ def load_points(root, sha, focal, config):
             target.write_bytes(raw)
             try:
                 result = validate_observation_hour(target, config)
-            except ValidationError:
+            except (ValidationError, ValueError, TypeError, OverflowError):
                 continue
             if result["quality_status"] == "valid-ok":
                 points[slot] = qualified_prices(snapshot, slot)

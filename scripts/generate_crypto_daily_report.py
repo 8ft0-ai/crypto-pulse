@@ -40,10 +40,10 @@ def git(root: Path, *args: str) -> bytes:
 
 
 def utc(value: str) -> datetime:
-    if not isinstance(value, str) or not value.endswith("Z"):
-        raise DailyReportError("Timestamp must use UTC Z notation")
+    if not isinstance(value, str):
+        raise DailyReportError("Timestamp must include explicit UTC offset")
     try:
-        result = datetime.fromisoformat(value[:-1] + "+00:00")
+        result = datetime.fromisoformat(value[:-1] + "+00:00" if value.endswith("Z") else value)
     except ValueError as exc:
         raise DailyReportError("Invalid UTC timestamp") from exc
     if result.utcoffset() != timedelta(0):

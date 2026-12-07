@@ -121,7 +121,13 @@ when the gate and focal evidence qualify. Otherwise it states insufficient
 evidence. No percentage rank, inference, market-significance or trading
 claim is authorised; source selection bias remains possible.
 An unverified historical population does not suppress the daily coverage
-report or become a fabricated zero-count census. Existing reports and source
+report or become a fabricated zero-count census. Historical timestamps with
+explicit offsets are normalised to UTC; unusable capture or provider timestamps
+supply no historical price points. The canonical population scan reads at most
+64 blobs per Git batch and retains only the 722 relevant slots. All archive
+slot assertions remain checked, including misfiled duplicates; read volume
+still scales with retained history, but no per-snapshot Git process or full
+historical payload cache is required for daily analysis. Existing reports and source
 history remain immutable. This implementation requires separate review and
 approval before protected-main promotion.
 

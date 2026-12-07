@@ -110,13 +110,14 @@ def _git_environment() -> dict[str, str]:
     return base
 
 
-def _git(repository_root: Path, *args: str) -> bytes:
+def _git(repository_root: Path, *args: str, input_data: bytes | None = None) -> bytes:
     executable = _git_executable()
     try:
         completed = subprocess.run(
             [executable, "-C", str(repository_root), *args],
             check=False,
-            stdin=subprocess.DEVNULL,
+            stdin=subprocess.DEVNULL if input_data is None else None,
+            input=input_data,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             env=_git_environment(),
@@ -264,6 +265,41 @@ def _bytes_at_commit(repository_root: Path, commit_sha: str, path: str) -> bytes
     return _git(repository_root, "cat-file", "blob", f"{commit_sha}:{path}")
 
 
+def _batched_snapshot_bytes(repository_root: Path, commit_sha: str, paths: list[str]):
+    """Read small batches from the same immutable tree, checking Git's framing.
+
+    Enumerating every assertion still detects misfiled duplicates and malformed
+    slot claims outside the requested window; only in-window blobs are retained.
+    """
+    batch_size = 64
+    for start in range(0, len(paths), batch_size):
+        batch = paths[start:start + batch_size]
+        if any("\n" in path or "\r" in path for path in batch):
+            raise ObservationHourPopulationError("snapshot path is unsafe for Git batch protocol")
+        requests = "".join(f"{commit_sha}:{path}\n" for path in batch).encode("utf-8")
+        data = _git(repository_root, "cat-file", "--batch", input_data=requests)
+        pos = 0
+        for path in batch:
+            end = data.find(b"\n", pos)
+            if end < 0:
+                raise ObservationHourPopulationError("incomplete Git batch header")
+            fields = data[pos:end].split(b" ")
+            if (len(fields) != 3 or re.fullmatch(rb"[0-9a-f]{40}", fields[0]) is None
+                    or fields[1] != b"blob" or not fields[2].isdigit()):
+                raise ObservationHourPopulationError("invalid Git batch blob header")
+            size = int(fields[2])
+            first, last = end + 1, end + 1 + size
+            if last >= len(data) or data[last:last + 1] != b"\n":
+                raise ObservationHourPopulationError("incomplete Git batch blob")
+            raw = data[first:last]
+            if _git_blob_sha(raw) != fields[0].decode("ascii"):
+                raise ObservationHourPopulationError("Git batch blob digest mismatch")
+            pos = last + 1
+            yield path, raw
+        if pos != len(data):
+            raise ObservationHourPopulationError("unexpected Git batch trailing data")
+
+
 def _parse_payload(raw: bytes) -> dict[str, Any] | None:
     try:
         value = json.loads(raw.decode("utf-8"))
@@ -289,11 +325,15 @@ def _canonical_slot(value: datetime) -> str:
 def _load_observation_hour_population_exact(
     repository_root: Path,
     commit_sha: str,
+    slot_range: tuple[datetime, datetime] | None = None,
 ) -> dict[str, list[tuple[str, bytes, dict[str, Any]]]]:
     indexed: dict[str, list[tuple[str, bytes, dict[str, Any]]]] = {}
     try:
-        for path in _candidate_paths(repository_root, commit_sha):
-            raw = _bytes_at_commit(repository_root, commit_sha, path)
+        paths = _candidate_paths(repository_root, commit_sha)
+        candidates = (_batched_snapshot_bytes(repository_root, commit_sha, paths)
+                      if slot_range is not None else
+                      ((path, _bytes_at_commit(repository_root, commit_sha, path)) for path in paths))
+        for path, raw in candidates:
             payload = _parse_payload(raw)
             if payload is None:
                 if b'"observation_hour_utc"' in raw:
@@ -306,12 +346,14 @@ def _load_observation_hour_population_exact(
                 continue
             slot_value = run.get("observation_hour_utc")
             try:
-                canonical = _canonical_slot(_parse_slot(slot_value))
+                slot = _parse_slot(slot_value)
+                canonical = _canonical_slot(slot)
             except ValueError as exc:
                 raise ObservationHourPopulationError(
                     f"asserted observation-hour candidate is unorderable: {path}"
                 ) from exc
-            indexed.setdefault(canonical, []).append((path, raw, payload))
+            if slot_range is None or slot_range[0] <= slot <= slot_range[1]:
+                indexed.setdefault(canonical, []).append((path, raw, payload))
         return indexed
     except ObservationHourPopulationError:
         raise
@@ -322,6 +364,8 @@ def _load_observation_hour_population_exact(
 def load_observation_hour_population(
     repository_root: Path,
     commit_sha: str,
+    *,
+    slot_range: tuple[datetime, datetime] | None = None,
 ) -> dict[str, list[tuple[str, bytes, dict[str, Any]]]]:
     """Enumerate the exact Phase 13 participating population from one Git commit.
 
@@ -329,7 +373,9 @@ def load_observation_hour_population(
     Any candidate that asserts an observation-hour marker but cannot be parsed
     makes the whole population unorderable. Returned candidates retain their
     immutable repository bytes so Phase 13 adjacency can consume this exact
-    primitive without changing its resolution semantics.
+    primitive without changing its resolution semantics. An optional inclusive
+    UTC slot range uses bounded batches and retains only those slots while
+    preserving the global assertion checks and duplicate detection.
     """
 
     root = Path(repository_root)
@@ -342,7 +388,7 @@ def load_observation_hour_population(
         resolved = _git_text(root, "rev-parse", "--verify", f"{commit_sha}^{{commit}}").lower()
         if resolved != commit_sha:
             raise ObservationHourPopulationError("commit does not resolve exactly")
-        return _load_observation_hour_population_exact(root, resolved)
+        return _load_observation_hour_population_exact(root, resolved, slot_range)
     except ObservationHourPopulationError:
         raise
     except (OSError, RuntimeError, UnicodeDecodeError) as exc:

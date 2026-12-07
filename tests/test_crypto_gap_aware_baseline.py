@@ -1,7 +1,11 @@
 from __future__ import annotations
 
+import hashlib
 import json
+import os
+import subprocess
 import sys
+import tempfile
 import unittest
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
@@ -13,6 +17,10 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 import crypto_gap_aware_baseline as baseline
 import generate_crypto_daily_report as daily
+import daily_publication as daily_pub
+import resolve_crypto_observation_hour_adjacency as adjacency
+from validate_crypto_daily_report import validate_daily
+from validate_crypto_snapshot import load_config
 
 HOUR = timedelta(hours=1)
 START = datetime(2026, 12, 4, 22, tzinfo=timezone.utc)
@@ -97,6 +105,128 @@ class GapAwareBaselineTests(unittest.TestCase):
         for symbol in baseline.ASSETS:
             self.assertIsNone(baseline.pair(points, RECOVERY, symbol))
             self.assertIsNotNone(baseline.pair(points, RECOVERY + HOUR, symbol))
+
+    def test_historical_timestamp_offsets_and_unqualified_values(self):
+        path = ROOT / "data/crypto/hourly/2026/12/05/0807_AEDT_source_snapshot.json"
+        snapshot = json.loads(path.read_text())
+        slot = START - HOUR
+        expected = baseline.qualified_prices(snapshot, slot)
+        snapshot["run"]["generated_at_utc"] = snapshot["run"]["generated_at_utc"].replace("Z", "+00:00")
+        for asset in snapshot["market"]["assets"]:
+            asset["last_updated"] = asset["last_updated"].replace("Z", "+00:00")
+        self.assertEqual(baseline.qualified_prices(snapshot, slot), expected)
+        self.assertEqual(daily.utc(snapshot["run"]["generated_at_utc"]),
+                         baseline.utc(snapshot["run"]["generated_at_utc"]))
+        snapshot["run"]["generated_at_utc"] = "not-a-timestamp"
+        self.assertEqual(baseline.qualified_prices(snapshot, slot), {})
+        snapshot["run"]["generated_at_utc"] = "2026-12-04T21:07:12"
+        self.assertEqual(baseline.qualified_prices(snapshot, slot), {})
+
+    def test_integrated_outage_generation_and_independent_replay(self):
+        day = date(2026, 12, 6)
+        cutoff = datetime(2026, 12, 7, 1, tzinfo=timezone.utc)
+        paths = [
+            "data/crypto/hourly/2026/12/05/0807_AEDT_source_snapshot.json",
+            "data/crypto/hourly/2026/12/06/1507_AEDT_source_snapshot.json",
+            "data/crypto/hourly/2026/12/06/1607_AEDT_source_snapshot.json",
+        ]
+        with tempfile.TemporaryDirectory(prefix="cryptopulse-outage-replay-") as tmp:
+            root = Path(tmp)
+
+            def git(*args):
+                env = {**os.environ, "GIT_AUTHOR_DATE": "2026-12-06T23:30:00Z",
+                       "GIT_COMMITTER_DATE": "2026-12-06T23:30:00Z"}
+                return subprocess.run(["git", "-C", str(root), *args], check=True,
+                                      env=env, capture_output=True, text=True).stdout.strip()
+
+            config_path = root / "config/crypto_sources.yml"
+            config_path.parent.mkdir()
+            config_path.write_bytes((ROOT / "config/crypto_sources.yml").read_bytes())
+            for rel in paths:
+                target = root / rel
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes((ROOT / rel).read_bytes())
+            # Older, nonparticipating legacy blobs force multiple batch reads.
+            legacy_dir = root / "data/crypto/hourly/2026/01/01"
+            legacy_dir.mkdir(parents=True)
+            for i in range(70):
+                (legacy_dir / f"legacy-{i:03d}_source_snapshot.json").write_text("{}")
+            git("init", "-q", "-b", "main")
+            git("config", "user.name", "Offline outage proof")
+            git("config", "user.email", "offline@example.invalid")
+            git("add", ".")
+            git("commit", "-q", "-m", "Immutable boundary fixtures")
+            sha = git("rev-parse", "HEAD")
+            git("update-ref", "refs/remotes/origin/main", sha)
+            config = load_config(config_path)
+
+            with patch.object(adjacency, "_git", wraps=adjacency._git) as calls:
+                points = baseline.load_points(root, sha, FOCAL, config)
+            batch_calls = [call for call in calls.call_args_list
+                           if call.args[1:3] == ("cat-file", "--batch")]
+            self.assertEqual(len(batch_calls), 2)
+            self.assertFalse(any(call.args[1:3] == ("cat-file", "blob")
+                                 for call in calls.call_args_list))
+            self.assertEqual(set(points), {START - HOUR, RECOVERY, RECOVERY + HOUR})
+            for symbol in baseline.ASSETS:
+                self.assertIsNone(baseline.pair(points, RECOVERY, symbol))
+                self.assertIsNotNone(baseline.pair(points, RECOVERY + HOUR, symbol))
+            self.assertEqual(baseline.evaluate(points, FOCAL)["common"]["valid"], 1)
+
+            path, slots = daily.generate(root, sha, day, root / "reports/crypto/daily",
+                                         config_path, cutoff)
+            raw = path.read_bytes()
+            self.assertIn(b"Accepted UTC hours: **2/24**", raw)
+            self.assertIn(b"Common valid pairs: **1/720**", raw)
+            self.assertIn(b"Baseline gate: **insufficient evidence**", raw)
+            self.assertIn(b"| BTC | 1/720 | unavailable | insufficient evidence |", raw)
+            validate_daily(path, root)
+            hours = [{"hour": row["hour"], "status": row["status"],
+                      "path": row.get("path"), "sha256": row.get("sha256")} for row in slots]
+            rel = path.relative_to(root).as_posix()
+            att = daily_pub.build_attestation(
+                reporting_date_utc=day.isoformat(), trusted_main_sha=sha,
+                expected_main_base_sha=sha,
+                source_config_sha256=hashlib.sha256(config_path.read_bytes()).hexdigest(),
+                hours=hours, report_path=rel, report_bytes=raw, candidate_head_sha="b" * 40,
+                candidate_branch="automation/daily-publication-9001-1-2026-12-06",
+                pull_request_number=4, generation_workflow_id=55, generation_run_id=9001,
+                generation_run_attempt=1, publication_app_actor_id=77,
+                publication_app_slug="cryptopulse-publication")
+            daily_pub.independently_validate_candidate(root, att, raw, [rel])
+            tampered = raw.replace(b"Common valid pairs: **1/720**", b"Common valid pairs: **720/720**")
+            self.assertNotEqual(tampered, raw)
+            # Even an attestation claiming the tampered bytes cannot bypass independent replay.
+            tampered_att = dict(att, report_sha256=hashlib.sha256(tampered).hexdigest())
+            with self.assertRaisesRegex(daily_pub.DailyPublicationError, "replay differs"):
+                daily_pub.independently_validate_candidate(root, tampered_att, tampered, [rel])
+
+            # A misfiled duplicate outside the date window must still disqualify its claimed slot.
+            duplicate = legacy_dir / "misfiled_source_snapshot.json"
+            duplicate.write_bytes((ROOT / paths[1]).read_bytes())
+            git("add", str(duplicate.relative_to(root)))
+            git("commit", "-q", "-m", "Misfiled duplicate fixture")
+            duplicate_sha = git("rev-parse", "HEAD")
+            points = baseline.load_points(root, duplicate_sha, FOCAL, config)
+            self.assertNotIn(RECOVERY, points)
+
+            # Re-run with an offset-form historical capture; the isolated fixture is not archive data.
+            duplicate.unlink()
+            prior = root / paths[0]
+            snapshot = json.loads(prior.read_text())
+            snapshot["run"]["generated_at_utc"] = snapshot["run"]["generated_at_utc"].replace("Z", "+00:00")
+            prior.write_text(json.dumps(snapshot))
+            git("add", "-A", "data")
+            git("commit", "-q", "-m", "Explicit-offset historical fixture")
+            offset_sha = git("rev-parse", "HEAD")
+            git("update-ref", "refs/remotes/origin/main", offset_sha)
+            points = baseline.load_points(root, offset_sha, FOCAL, config)
+            self.assertEqual(set(points), {START - HOUR, RECOVERY, RECOVERY + HOUR})
+            path.unlink()
+            path, _ = daily.generate(root, offset_sha, day, root / "reports/crypto/daily",
+                                     config_path, cutoff)
+            validate_daily(path, root)
+            self.assertIn(b"Baseline gate: **insufficient evidence**", path.read_bytes())
 
     def test_zero_coverage_published_report_still_replays_exactly(self):
         day = date(2026, 12, 5)
