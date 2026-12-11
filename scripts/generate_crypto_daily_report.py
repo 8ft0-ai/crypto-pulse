@@ -113,14 +113,19 @@ def evidence(root: Path, sha: str, day: date, config: dict[str, Any]) -> list[di
             snapshot = json.loads(raw)
             run = snapshot["run"]
             hour_text = run["observation_hour_utc"]
-            actual = utc(run["generated_at_utc"])
             hour = utc(hour_text)
-            if timestamp(hour) != hour_text or actual.replace(minute=0, second=0, microsecond=0) != hour:
-                raise DailyReportError("Observation hour contradicts actual time")
+            if timestamp(hour) != hour_text or hour.replace(minute=0, second=0, microsecond=0) != hour:
+                raise DailyReportError("Observation hour is not a canonical UTC hour")
         except (ValueError, TypeError, KeyError) as exc:
             raise DailyReportError(f"Unclassifiable source snapshot {path}") from exc
         if not start <= hour < end:
             continue
+        try:
+            actual = utc(run["generated_at_utc"])
+            if actual.replace(minute=0, second=0, microsecond=0) != hour:
+                raise DailyReportError("Observation hour contradicts actual time")
+        except (ValueError, TypeError, KeyError) as exc:
+            raise DailyReportError(f"Unclassifiable source snapshot {path}") from exc
         if hour_text in slots:
             raise DailyReportError(f"Multiple trusted-main snapshots claim hour {hour_text}")
         record: dict[str, Any] = {"hour": hour_text, "actual": timestamp(actual),

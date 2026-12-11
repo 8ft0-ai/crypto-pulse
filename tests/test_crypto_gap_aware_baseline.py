@@ -126,6 +126,27 @@ class GapAwareBaselineTests(unittest.TestCase):
         snapshot["run"]["generated_at_utc"] = "2026-12-04T21:07:12"
         self.assertEqual(baseline.qualified_prices(snapshot, slot), {})
 
+    def test_malformed_capture_outside_reporting_day_does_not_block_evidence(self):
+        day = date(2026, 12, 6)
+        path = "data/crypto/hourly/2026/12/05/0807_AEDT_source_snapshot.json"
+        snapshot = json.loads((ROOT / path).read_text())
+        snapshot["run"]["generated_at_utc"] = "not-a-timestamp"
+        with patch.object(daily, "git", side_effect=[
+            (path + "\n").encode(), json.dumps(snapshot).encode()
+        ]):
+            records = daily.evidence(ROOT, "a" * 40, day, {})
+        self.assertEqual(len(records), 24)
+        self.assertTrue(all(row["status"] == "missing" for row in records))
+
+        # An invalid or ambiguous slot must still fail closed.
+        for hour in ("2026-12-06T04:00:00Z", "2026-12-04T21:30:00Z", "invalid"):
+            with self.subTest(hour=hour):
+                snapshot["run"]["observation_hour_utc"] = hour
+                with patch.object(daily, "git", side_effect=[
+                    (path + "\n").encode(), json.dumps(snapshot).encode()
+                ]), self.assertRaisesRegex(daily.DailyReportError, "Unclassifiable source snapshot"):
+                    daily.evidence(ROOT, "a" * 40, day, {})
+
     def test_integrated_outage_generation_and_independent_replay(self):
         day = date(2026, 12, 6)
         cutoff = datetime(2026, 12, 7, 1, tzinfo=timezone.utc)
