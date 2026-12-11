@@ -170,7 +170,7 @@ def independently_validate_candidate(root: Any, attestation: Mapping[str, Any],
     """Re-read pinned Git blobs and replay the report without trusting its PR body."""
     import tempfile
     from pathlib import Path
-    from generate_crypto_daily_report import evidence, render, source_commit, git
+    from generate_crypto_daily_report import evidence, render_current, source_commit, git
     from validate_crypto_snapshot import load_config
     validate_attestation(attestation)
     validate_daily_scope(changed_paths, str(attestation["report_path"]))
@@ -193,5 +193,5 @@ def independently_validate_candidate(root: Any, attestation: Mapping[str, Any],
         raise DailyPublicationError("pinned source population differs from attestation")
     if hashlib.sha256(report_bytes).hexdigest() != attestation["report_sha256"]:
         raise DailyPublicationError("daily report bytes differ from attestation")
-    if render(day, str(attestation["trusted_main_sha"]), records).encode("utf-8") != report_bytes:
+    if render_current(root, day, str(attestation["trusted_main_sha"]), records, config).encode("utf-8") != report_bytes:
         raise DailyPublicationError("daily report replay differs from candidate bytes")

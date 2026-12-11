@@ -96,6 +96,43 @@ has satisfied its scientific requirements.
   use only first/last qualified source prices; no interpolation or historical
   percentile claims are permitted.
 
+### Gap-aware analysis extension (issue #660)
+
+New candidates use the same daily report schema with explicit
+`analysis_contract: crypto-gap-aware-analysis/v1`.
+The first/last table includes exact capture UTC timestamps (not exchange
+open/close times). Each asset requires two qualified observations; missing
+hours are not filled. The original renderer remains available only for exact
+already-published legacy bytes on protected main. New candidate replay uses
+the current analysis contract, not a candidate-selected legacy renderer.
+
+The hourly focal return is fixed at the final UTC slot (23:00), even when
+missing. The reference consists of 720 preceding return-ending slots,
+excluding the focal return, requiring 721 underlying observations for a
+complete reference. The common BTC/ETH/SOL gate from #660 is unchanged:
+at least 684/720 valid pairs, 20/24 per consecutive 24-hour segment,
+27/30 per UTC hour-of-day and no missing-pair run longer than three.
+Both source hours must be distinct adjacent canonical original observations,
+schema 0.2, valid-ok, with positive USD prices, consistent CoinGecko
+identities and provider last_updated separated by 55–65 minutes.
+The report includes per-asset and common pair denominators, missing ending
+slots, focal timestamps and an absolute-magnitude exceedance count only
+when the gate and focal evidence qualify. Otherwise it states insufficient
+evidence. No percentage rank, inference, market-significance or trading
+claim is authorised; source selection bias remains possible.
+An unverified historical population does not suppress the daily coverage
+report or become a fabricated zero-count census. Historical timestamps with
+explicit offsets are normalised to UTC; unusable capture or provider timestamps
+supply no historical price points. The canonical population scan reads at most
+64 blobs per Git batch and retains only the 722 relevant slots. All archive
+slot assertions remain checked, including misfiled duplicates. Daily batch
+retrieval is isolated from the authenticated Phase 13 adjacency module; its
+original source identity and integrity checks are preserved. Read volume
+still scales with retained history, but no per-snapshot Git process or full
+historical payload cache is required for daily analysis. Existing reports and source
+history remain immutable. This implementation requires separate review and
+approval before protected-main promotion.
+
 ## Reproduce a real candidate
 
 For 22 November 2026 the last observed protected-main first-parent commit

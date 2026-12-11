@@ -40,10 +40,10 @@ def git(root: Path, *args: str) -> bytes:
 
 
 def utc(value: str) -> datetime:
-    if not isinstance(value, str) or not value.endswith("Z"):
-        raise DailyReportError("Timestamp must use UTC Z notation")
+    if not isinstance(value, str):
+        raise DailyReportError("Timestamp must include explicit UTC offset")
     try:
-        result = datetime.fromisoformat(value[:-1] + "+00:00")
+        result = datetime.fromisoformat(value[:-1] + "+00:00" if value.endswith("Z") else value)
     except ValueError as exc:
         raise DailyReportError("Invalid UTC timestamp") from exc
     if result.utcoffset() != timedelta(0):
@@ -113,14 +113,19 @@ def evidence(root: Path, sha: str, day: date, config: dict[str, Any]) -> list[di
             snapshot = json.loads(raw)
             run = snapshot["run"]
             hour_text = run["observation_hour_utc"]
-            actual = utc(run["generated_at_utc"])
             hour = utc(hour_text)
-            if timestamp(hour) != hour_text or actual.replace(minute=0, second=0, microsecond=0) != hour:
-                raise DailyReportError("Observation hour contradicts actual time")
+            if timestamp(hour) != hour_text or hour.replace(minute=0, second=0, microsecond=0) != hour:
+                raise DailyReportError("Observation hour is not a canonical UTC hour")
         except (ValueError, TypeError, KeyError) as exc:
             raise DailyReportError(f"Unclassifiable source snapshot {path}") from exc
         if not start <= hour < end:
             continue
+        try:
+            actual = utc(run["generated_at_utc"])
+            if actual.replace(minute=0, second=0, microsecond=0) != hour:
+                raise DailyReportError("Observation hour contradicts actual time")
+        except (ValueError, TypeError, KeyError) as exc:
+            raise DailyReportError(f"Unclassifiable source snapshot {path}") from exc
         if hour_text in slots:
             raise DailyReportError(f"Multiple trusted-main snapshots claim hour {hour_text}")
         record: dict[str, Any] = {"hour": hour_text, "actual": timestamp(actual),
@@ -148,7 +153,7 @@ def evidence(root: Path, sha: str, day: date, config: dict[str, Any]) -> list[di
     ]
 
 
-def render(day: date, sha: str, records: list[dict[str, Any]]) -> str:
+def render(day: date, sha: str, records: list[dict[str, Any]], *, exact_times: bool = False) -> str:
     end = datetime(day.year, day.month, day.day, tzinfo=timezone.utc) + timedelta(days=1)
     cutoff = end + timedelta(hours=1)
     accepted = [r for r in records if r["status"] in ("valid-ok", "valid-degraded")]
@@ -204,15 +209,17 @@ def render(day: date, sha: str, records: list[dict[str, Any]]) -> str:
         "| Asset | First UTC hour | Last UTC hour | Observations | First USD | Last USD | Change |",
         "| --- | --- | --- | ---: | ---: | ---: | ---: |",
     ]
+    if exact_times:
+        lines[-2] = "| Asset | First capture UTC | Last capture UTC | Observations | First USD | Last USD | Change |"
     for symbol in SYMBOL_IDS:
-        points = [(r["hour"], r["prices"][symbol]) for r in accepted
+        points = [(r["actual"] if exact_times else r["hour"][11:16], r["prices"][symbol]) for r in accepted
                   if symbol in r["prices"]]
         if len(points) < 2:
             lines.append(f"| {symbol} | — | — | {len(points)} | — | — | unavailable |")
         else:
             first, last = points[0], points[-1]
             change = (last[1] / first[1] - Decimal("1")) * 100
-            lines.append(f"| {symbol} | {first[0][11:16]} | {last[0][11:16]} | "
+            lines.append(f"| {symbol} | {first[0]} | {last[0]} | "
                          f"{len(points)} | {first[1]:,.2f} | {last[1]:,.2f} | {change:+.2f}% |")
     lines += [
         "",
@@ -255,6 +262,29 @@ def render(day: date, sha: str, records: list[dict[str, Any]]) -> str:
     return "\n".join(lines)
 
 
+def render_current(root: Path, day: date, sha: str, records: list[dict[str, Any]],
+                   config: dict[str, Any]) -> str:
+    from crypto_gap_aware_baseline import CONTRACT, render_baseline
+    report = render(day, sha, records, exact_times=True)
+    report = report.replace('cadence: "daily"\n', f'cadence: "daily"\nanalysis_contract: "{CONTRACT}"\n', 1)
+    report = report.replace("## Evidence and source status\n",
+                            "\n".join(render_baseline(root, sha, day, config)) +
+                            "\n## Evidence and source status\n", 1)
+    return report
+
+
+def archived_legacy_bytes(root: Path, day: date, sha: str,
+                          records: list[dict[str, Any]]) -> bytes | None:
+    """Legacy rendering is allowed only for the exact already-published bytes."""
+    rel = output_path(day, Path("reports/crypto/daily")).as_posix()
+    try:
+        archived = git(root, "show", f"refs/remotes/origin/main:{rel}")
+    except DailyReportError:
+        return None
+    legacy = render(day, sha, records).encode("utf-8")
+    return legacy if archived == legacy else None
+
+
 def output_path(day: date, output_root: Path) -> Path:
     return output_root / f"{day:%Y}" / f"{day:%m}" / f"{day:%d}" / f"{day.isoformat()}_UTC.md"
 
@@ -274,7 +304,9 @@ def generate(root: Path, sha: str, day: date, output_root: Path,
         config = load_config(verified_config)
     records = evidence(root, sha, day, config)
     destination = output_path(day, output_root)
-    rendered = render(day, sha, records).encode("utf-8")
+    rendered = archived_legacy_bytes(root, day, sha, records)
+    if rendered is None:
+        rendered = render_current(root, day, sha, records, config).encode("utf-8")
     if destination.exists():
         if destination.read_bytes() != rendered:
             raise DailyReportError(f"Daily report exists with different bytes: {destination}")
