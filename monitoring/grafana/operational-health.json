@@ -2,7 +2,7 @@
   "annotations": {
     "list": []
   },
-  "description": "Dark operational dashboard, independent status cards. Receipt alert telemetry is separate from acceptance receipt validation; Inspect the independent alert rules for receipt diagnostics. Current report and actual probe timestamps are visible.",
+  "description": "Dark operational dashboard with isolated website and acceptance receipt cards. Receipt metadata is distinct from promotion and scientific qualification; missing or stale verification is explicit.",
   "editable": true,
   "links": [
     {
@@ -46,7 +46,7 @@
         "type": "prometheus",
         "uid": "grafanacloud-prom"
       },
-      "description": "Alert state only. Direct acceptance receipts not verified here. Public API receipt failures are isolated in the original diagnostics.",
+      "description": "Operational alert state only; direct receipt checks are displayed separately. Zero active alerts does not prove all rules have evaluated.",
       "fieldConfig": {
         "defaults": {},
         "overrides": []
@@ -66,7 +66,7 @@
         },
         "editorMode": "code",
         "gaode": {},
-        "getOption": "function core(context){\n const frames=context.panel.data.series||[], hour=3600000, now=Date.now(), boundary=Math.floor(now/hour)*hour;\n const frame=(ref)=>frames.find(f=>f.refId===ref||f.meta?.custom?.refId===ref);\n const values=f=>Array.isArray(f?.values)?f.values:(f?.values?.toArray?f.values.toArray():Array.from(f?.values||[]));\n const field=(ref,name)=>frame(ref)?.fields?.find(f=>f.name===name);\n const col=(ref,name)=>values(field(ref,name));\n const scalar=ref=>{const f=frame(ref)?.fields?.find(f=>f.type===\"number\");const a=values(f);const v=a[a.length-1];return typeof v===\"number\"&&Number.isFinite(v)?v:null};\n const color={bg:\"#11151c\",card:\"#171c24\",border:\"#2b3544\",text:\"#e9eef6\",muted:\"#a1aec2\",green:\"#55d77a\",amber:\"#f5b64d\",red:\"#fa6978\",blue:\"#66a9ff\",track:\"#303a48\"};\n const W=Math.max(320,context.panel.chart.getWidth()||1000),H=Math.max(70,context.panel.chart.getHeight()||160), G=[];\n const scale=Math.min(1.1,Math.max(.85,W/410));const font=(size,weight=400)=>`${weight} ${Math.round(size*scale)}px Inter, system-ui, sans-serif`;\n function rect(x,y,w,h,fill,stroke=\"transparent\",r=10,z=0){G.push({type:\"rect\",silent:true,z,shape:{x,y,width:Math.max(0,w),height:Math.max(0,h),r},style:{fill,stroke,lineWidth:1}})}\n function txt(x,y,t,size=15,c=color.text,weight=400,align=\"left\"){G.push({type:\"text\",silent:true,z:5,x,y,style:{text:String(t),fill:c,font:font(size,weight),align,verticalAlign:\"top\"}})}\n function line(x1,y1,x2,y2,c=color.border){G.push({type:\"line\",silent:true,z:2,shape:{x1,y1,x2,y2},style:{stroke:c,lineWidth:1}})}\n function bar(x,y,w,p,c,h=9){rect(x,y,w,h,color.track,\"transparent\",h/2,1);if(p!==null&&Number.isFinite(p))rect(x,y,w*Math.min(100,Math.max(0,p))/100,h,c,\"transparent\",h/2,2)}\n function dot(x,y,c){G.push({type:\"circle\",silent:true,z:5,shape:{cx:x,cy:y,r:5},style:{fill:c}})}\n function base(extra={}){return {animation:false,backgroundColor:\"transparent\",graphic:G,...extra}}\n function rows(ref){const fs=frame(ref)?.fields||[];if(!fs.length)return [];const vv=fs.map(values),n=vv[0]?.length||0;return Array.from({length:n},(_,i)=>Object.fromEntries(fs.map((f,j)=>[f.name,vv[j][i]])))}\n function expectedHour(n){return new Date(boundary-n*hour).toISOString().slice(0,13).replace(/-/g,\"\").replace(\":\",\"\")}\n function varIs(name,expected){try{return context.grafana.replaceVariables(\"${\"+name+\":raw}\")===expected}catch{return false}}\n return {frame,values,field,col,scalar,color,W,H,G,scale,rect,txt,line,bar,dot,base,rows,now,boundary,hour,expectedHour,varIs};\n}\nfunction coreCard(context){\n const {scalar,color:c,W,H,rect,txt,dot,base}=core(context);\n const a=scalar(\"ACTIVE\"),r=scalar(\"RECEIPT\"),p=scalar(\"PENDING\");\n const attention=a!==null&&a>0,unknown=a===null||p===null||r===null;\n const sc=attention?c.red:c.amber;\n rect(3,3,W-6,H-6,attention?\"#271c24\":\"#25221b\",attention?\"#5e3746\":\"#5c4c31\");\n const pad=17, fs=Math.min(26,W/14), y=Math.max(14,Math.min(24,H*.13));\n dot(pad+5,16,sc);txt(pad+17,9,\"CORE OPERATIONS\",12,c.muted,600);\n txt(pad,y+15,attention?\"Attention required\":unknown?\"Status unavailable\":\"Evidence incomplete\",fs,sc,700);\n txt(pad,y+51,a===null?\"Alert telemetry unavailable\":a+\" firing · \"+(p===null?\"?\":p)+\" pending\",14,c.text);\n txt(pad,y+73,r===null?\"Receipt monitor unknown\":r>0?\"Ingestion monitor alerting\":\"Receipts not directly verified\",Math.min(13,W/24),c.muted);\n txt(pad,H-20,\"Operational alert state, not source qualification\",Math.min(10,W/36),c.muted);\n return base();\n}\nreturn coreCard(context);",
+        "getOption": "function core(context){\n const frames=context.panel.data.series||[], hour=3600000, now=Date.now(), boundary=Math.floor(now/hour)*hour;\n const frame=(ref)=>frames.find(f=>f.refId===ref||f.meta?.custom?.refId===ref);\n const values=f=>Array.isArray(f?.values)?f.values:(f?.values?.toArray?f.values.toArray():Array.from(f?.values||[]));\n const field=(ref,name)=>frame(ref)?.fields?.find(f=>f.name===name);\n const col=(ref,name)=>values(field(ref,name));\n const scalar=ref=>{const f=frame(ref)?.fields?.find(f=>f.type===\"number\");const a=values(f);const v=a[a.length-1];return typeof v===\"number\"&&Number.isFinite(v)?v:null};\n const color={bg:\"#11151c\",card:\"#171c24\",border:\"#2b3544\",text:\"#e9eef6\",muted:\"#a1aec2\",green:\"#55d77a\",amber:\"#f5b64d\",red:\"#fa6978\",blue:\"#66a9ff\",track:\"#303a48\"};\n const W=Math.max(320,context.panel.chart.getWidth()||1000),H=Math.max(70,context.panel.chart.getHeight()||160), G=[];\n const scale=Math.min(1.1,Math.max(.85,W/410));const font=(size,weight=400)=>`${weight} ${Math.round(size*scale)}px Inter, system-ui, sans-serif`;\n function rect(x,y,w,h,fill,stroke=\"transparent\",r=10,z=0){G.push({type:\"rect\",silent:true,z,shape:{x,y,width:Math.max(0,w),height:Math.max(0,h),r},style:{fill,stroke,lineWidth:1}})}\n function txt(x,y,t,size=15,c=color.text,weight=400,align=\"left\"){G.push({type:\"text\",silent:true,z:5,x,y,style:{text:String(t),fill:c,font:font(size,weight),align,verticalAlign:\"top\"}})}\n function line(x1,y1,x2,y2,c=color.border){G.push({type:\"line\",silent:true,z:2,shape:{x1,y1,x2,y2},style:{stroke:c,lineWidth:1}})}\n function bar(x,y,w,p,c,h=9){rect(x,y,w,h,color.track,\"transparent\",h/2,1);if(p!==null&&Number.isFinite(p))rect(x,y,w*Math.min(100,Math.max(0,p))/100,h,c,\"transparent\",h/2,2)}\n function dot(x,y,c){G.push({type:\"circle\",silent:true,z:5,shape:{cx:x,cy:y,r:5},style:{fill:c}})}\n function base(extra={}){return {animation:false,backgroundColor:\"transparent\",graphic:G,...extra}}\n function rows(ref){const fs=frame(ref)?.fields||[];if(!fs.length)return [];const vv=fs.map(values),n=vv[0]?.length||0;return Array.from({length:n},(_,i)=>Object.fromEntries(fs.map((f,j)=>[f.name,vv[j][i]])))}\n function expectedHour(n){return new Date(boundary-n*hour).toISOString().slice(0,13).replace(/-/g,\"\").replace(\":\",\"\")}\n function varIs(name,expected){try{return context.grafana.replaceVariables(\"${\"+name+\":raw}\")===expected}catch{return false}}\n return {frame,values,field,col,scalar,color,W,H,G,scale,rect,txt,line,bar,dot,base,rows,now,boundary,hour,expectedHour,varIs};\n}\nfunction coreCard(context){\n const {scalar,color:c,W,H,rect,txt,dot,base}=core(context);\n const a=scalar(\"ACTIVE\"),r=scalar(\"RECEIPT\"),p=scalar(\"PENDING\");\n const attention=a!==null&&a>0,unknown=a===null||p===null||r===null;\n const sc=attention?c.red:c.amber;\n rect(3,3,W-6,H-6,attention?\"#271c24\":\"#25221b\",attention?\"#5e3746\":\"#5c4c31\");\n const pad=17, fs=Math.min(26,W/14), y=Math.max(14,Math.min(24,H*.13));\n dot(pad+5,16,sc);txt(pad+17,9,\"CORE OPERATIONS\",12,c.muted,600);\n txt(pad,y+15,attention?\"Attention required\":unknown?\"Status unavailable\":\"No active alerts\",fs,sc,700);\n txt(pad,y+51,a===null?\"Alert telemetry unavailable\":a+\" firing · \"+(p===null?\"?\":p)+\" pending\",14,c.text);\n txt(pad,y+73,r===null?\"Receipt monitor unknown\":r>0?\"Ingestion monitor alerting\":\"No receipt alert active\",Math.min(13,W/24),c.muted);\n txt(pad,H-20,\"Not proof all rules have evaluated\",Math.min(10,W/36),c.muted);\n return base();\n}\nreturn coreCard(context);",
         "google": {},
         "map": "none",
         "renderer": "svg",
@@ -114,14 +114,14 @@
         "type": "datasource",
         "uid": "-- Mixed --"
       },
-      "description": "Website status from a fresh synthetic probe. Ingestion receipt verification is deliberately separate from this card.",
+      "description": "Website status from fresh Sydney synthetic probe; isolated from receipt queries.",
       "fieldConfig": {
         "defaults": {},
         "overrides": []
       },
       "gridPos": {
         "h": 4,
-        "w": 8,
+        "w": 4,
         "x": 8,
         "y": 2
       },
@@ -134,7 +134,7 @@
         },
         "editorMode": "code",
         "gaode": {},
-        "getOption": "function core(context){\n const frames=context.panel.data.series||[], hour=3600000, now=Date.now(), boundary=Math.floor(now/hour)*hour;\n const frame=(ref)=>frames.find(f=>f.refId===ref||f.meta?.custom?.refId===ref);\n const values=f=>Array.isArray(f?.values)?f.values:(f?.values?.toArray?f.values.toArray():Array.from(f?.values||[]));\n const field=(ref,name)=>frame(ref)?.fields?.find(f=>f.name===name);\n const col=(ref,name)=>values(field(ref,name));\n const scalar=ref=>{const f=frame(ref)?.fields?.find(f=>f.type===\"number\");const a=values(f);const v=a[a.length-1];return typeof v===\"number\"&&Number.isFinite(v)?v:null};\n const color={bg:\"#11151c\",card:\"#171c24\",border:\"#2b3544\",text:\"#e9eef6\",muted:\"#a1aec2\",green:\"#55d77a\",amber:\"#f5b64d\",red:\"#fa6978\",blue:\"#66a9ff\",track:\"#303a48\"};\n const W=Math.max(320,context.panel.chart.getWidth()||1000),H=Math.max(70,context.panel.chart.getHeight()||160), G=[];\n const scale=Math.min(1.1,Math.max(.85,W/410));const font=(size,weight=400)=>`${weight} ${Math.round(size*scale)}px Inter, system-ui, sans-serif`;\n function rect(x,y,w,h,fill,stroke=\"transparent\",r=10,z=0){G.push({type:\"rect\",silent:true,z,shape:{x,y,width:Math.max(0,w),height:Math.max(0,h),r},style:{fill,stroke,lineWidth:1}})}\n function txt(x,y,t,size=15,c=color.text,weight=400,align=\"left\"){G.push({type:\"text\",silent:true,z:5,x,y,style:{text:String(t),fill:c,font:font(size,weight),align,verticalAlign:\"top\"}})}\n function line(x1,y1,x2,y2,c=color.border){G.push({type:\"line\",silent:true,z:2,shape:{x1,y1,x2,y2},style:{stroke:c,lineWidth:1}})}\n function bar(x,y,w,p,c,h=9){rect(x,y,w,h,color.track,\"transparent\",h/2,1);if(p!==null&&Number.isFinite(p))rect(x,y,w*Math.min(100,Math.max(0,p))/100,h,c,\"transparent\",h/2,2)}\n function dot(x,y,c){G.push({type:\"circle\",silent:true,z:5,shape:{cx:x,cy:y,r:5},style:{fill:c}})}\n function base(extra={}){return {animation:false,backgroundColor:\"transparent\",graphic:G,...extra}}\n function rows(ref){const fs=frame(ref)?.fields||[];if(!fs.length)return [];const vv=fs.map(values),n=vv[0]?.length||0;return Array.from({length:n},(_,i)=>Object.fromEntries(fs.map((f,j)=>[f.name,vv[j][i]])))}\n function expectedHour(n){return new Date(boundary-n*hour).toISOString().slice(0,13).replace(/-/g,\"\").replace(\":\",\"\")}\n function varIs(name,expected){try{return context.grafana.replaceVariables(\"${\"+name+\":raw}\")===expected}catch{return false}}\n return {frame,values,field,col,scalar,color,W,H,G,scale,rect,txt,line,bar,dot,base,rows,now,boundary,hour,expectedHour,varIs};\n}\nfunction siteCard(context){\n const {scalar,color:c,W,H,rect,txt,line,dot,base,now}=core(context);\n const s=scalar(\"SITE\"),http=scalar(\"HTTP\"),lat=scalar(\"LAT\"),probe=scalar(\"PROBE\"),t=scalar(\"PROBE_TIME\");\n const fresh=t!==null&&t*1000<=now+60000&&now-t*1000<=35*60000;\n const valid=fresh&&(s===0||s===1),sc=!valid?c.amber:s===1?c.green:c.red;\n rect(3,3,W-6,H-6,c.card,c.border);const pad=17,y=Math.max(14,Math.min(24,H*.13)),mid=W*.54;\n txt(pad,9,\"WEBSITE\",12,c.muted,600);txt(mid+9,9,\"INGESTION\",12,c.muted,600);\n line(mid,12,mid,H-17);\n txt(pad,y+15,valid?(s===1?\"UP\":\"DOWN\"):\"UNKNOWN\",Math.min(30,W/11),sc,700);\n txt(pad,y+51,valid&&http!==null&&http>=0?\"HTTP \"+http:\"HTTP unavailable\",13,c.text);\n txt(pad,y+73,valid&&lat!==null&&lat>=0?Math.round(lat*1000)+\" ms\":\"Latency unavailable\",14,c.text,600);\n txt(mid+9,y+15,\"UNVERIFIED\",Math.min(20,W/21),c.amber,700);\n txt(mid+9,y+51,\"Accepted receipts\",12,c.muted);\n txt(mid+9,y+73,\"See monitor status\",12,c.muted);\n const stamp=fresh?new Date(t*1000).toISOString().slice(11,16)+\" UTC\":\"Probe time unknown\";\n txt(pad,H-20,(probe===null?\"?\":probe)+\" probes / 35m · \"+stamp,Math.min(10,W/31),c.muted);\n return base();\n}\nreturn siteCard(context);",
+        "getOption": "function core(context){\n const frames=context.panel.data.series||[], hour=3600000, now=Date.now(), boundary=Math.floor(now/hour)*hour;\n const frame=(ref)=>frames.find(f=>f.refId===ref||f.meta?.custom?.refId===ref);\n const values=f=>Array.isArray(f?.values)?f.values:(f?.values?.toArray?f.values.toArray():Array.from(f?.values||[]));\n const field=(ref,name)=>frame(ref)?.fields?.find(f=>f.name===name);\n const col=(ref,name)=>values(field(ref,name));\n const scalar=ref=>{const f=frame(ref)?.fields?.find(f=>f.type===\"number\");const a=values(f);const v=a[a.length-1];return typeof v===\"number\"&&Number.isFinite(v)?v:null};\n const color={bg:\"#11151c\",card:\"#171c24\",border:\"#2b3544\",text:\"#e9eef6\",muted:\"#a1aec2\",green:\"#55d77a\",amber:\"#f5b64d\",red:\"#fa6978\",blue:\"#66a9ff\",track:\"#303a48\"};\n const W=Math.max(150,context.panel.chart.getWidth()||250),H=Math.max(70,context.panel.chart.getHeight()||160), G=[];\n const scale=Math.min(1.1,Math.max(.85,W/410));const font=(size,weight=400)=>`${weight} ${Math.round(size*scale)}px Inter, system-ui, sans-serif`;\n function rect(x,y,w,h,fill,stroke=\"transparent\",r=10,z=0){G.push({type:\"rect\",silent:true,z,shape:{x,y,width:Math.max(0,w),height:Math.max(0,h),r},style:{fill,stroke,lineWidth:1}})}\n function txt(x,y,t,size=15,c=color.text,weight=400,align=\"left\"){G.push({type:\"text\",silent:true,z:5,x,y,style:{text:String(t),fill:c,font:font(size,weight),align,verticalAlign:\"top\"}})}\n function line(x1,y1,x2,y2,c=color.border){G.push({type:\"line\",silent:true,z:2,shape:{x1,y1,x2,y2},style:{stroke:c,lineWidth:1}})}\n function bar(x,y,w,p,c,h=9){rect(x,y,w,h,color.track,\"transparent\",h/2,1);if(p!==null&&Number.isFinite(p))rect(x,y,w*Math.min(100,Math.max(0,p))/100,h,c,\"transparent\",h/2,2)}\n function dot(x,y,c){G.push({type:\"circle\",silent:true,z:5,shape:{cx:x,cy:y,r:5},style:{fill:c}})}\n function base(extra={}){return {animation:false,backgroundColor:\"transparent\",graphic:G,...extra}}\n function rows(ref){const fs=frame(ref)?.fields||[];if(!fs.length)return [];const vv=fs.map(values),n=vv[0]?.length||0;return Array.from({length:n},(_,i)=>Object.fromEntries(fs.map((f,j)=>[f.name,vv[j][i]])))}\n function expectedHour(n){return new Date(boundary-n*hour).toISOString().slice(0,13).replace(/-/g,\"\").replace(\":\",\"\")}\n function varIs(name,expected){try{return context.grafana.replaceVariables(\"${\"+name+\":raw}\")===expected}catch{return false}}\n return {frame,values,field,col,scalar,color,W,H,G,scale,rect,txt,line,bar,dot,base,rows,now,boundary,hour,expectedHour,varIs};\n}\nfunction siteCard(context){\n const {scalar,color:c,W,H,rect,txt,base,now}=core(context);\n const s=scalar(\"SITE\"),http=scalar(\"HTTP\"),lat=scalar(\"LAT\"),probe=scalar(\"PROBE\"),t=scalar(\"PROBE_TIME\");\n const fresh=t!==null&&t*1000<=now+60000&&now-t*1000<=35*60000;\n const valid=fresh&&(s===0||s===1),sc=!valid?c.amber:s===1?c.green:c.red;\n rect(3,3,W-6,H-6,c.card,c.border);const pad=13,y=Math.max(12,Math.min(22,H*.12));\n txt(pad,9,\"WEBSITE\",12,c.muted,600);\n txt(pad,y+16,valid?(s===1?\"UP\":\"DOWN\"):\"UNKNOWN\",Math.min(30,W/7),sc,700);\n txt(pad,y+49,valid&&http!==null&&http>=0?\"HTTP \"+http:\"HTTP unavailable\",12,c.text);\n txt(pad,y+69,valid&&lat!==null&&lat>=0?Math.round(lat*1000)+\" ms\":\"Latency unavailable\",13,c.text,600);\n const stamp=fresh?new Date(t*1000).toISOString().slice(11,16)+\" UTC\":\"Unknown probe time\";\n txt(pad,H-20,(probe===null?\"?\":probe)+\" probes / 35m · \"+stamp,Math.min(10,W/23),c.muted);\n return base();\n}\nreturn siteCard(context);",
         "google": {},
         "map": "none",
         "renderer": "svg",
@@ -201,6 +201,114 @@
         }
       ],
       "title": "",
+      "transparent": true,
+      "type": "volkovlabs-echarts-panel"
+    },
+    {
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "grafanacloud-infinity"
+      },
+      "description": "Exact on-time accepted-hour artifact metadata for the two previous completed UTC hours. Unavailable, stale, malformed or duplicate evidence is not proof of missing ingestion. Not independent receipt content validation or promotion.",
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 12,
+        "y": 2
+      },
+      "id": 8,
+      "options": {
+        "baidu": {},
+        "editor": {
+          "format": "auto",
+          "height": 300
+        },
+        "editorMode": "code",
+        "gaode": {},
+        "getOption": "function core(context){\n const frames=context.panel.data.series||[], hour=3600000, now=Date.now(), boundary=Math.floor(now/hour)*hour;\n const frame=(ref)=>frames.find(f=>f.refId===ref||f.meta?.custom?.refId===ref);\n const values=f=>Array.isArray(f?.values)?f.values:(f?.values?.toArray?f.values.toArray():Array.from(f?.values||[]));\n const field=(ref,name)=>frame(ref)?.fields?.find(f=>f.name===name);\n const col=(ref,name)=>values(field(ref,name));\n const scalar=ref=>{const f=frame(ref)?.fields?.find(f=>f.type===\"number\");const a=values(f);const v=a[a.length-1];return typeof v===\"number\"&&Number.isFinite(v)?v:null};\n const color={bg:\"#11151c\",card:\"#171c24\",border:\"#2b3544\",text:\"#e9eef6\",muted:\"#a1aec2\",green:\"#55d77a\",amber:\"#f5b64d\",red:\"#fa6978\",blue:\"#66a9ff\",track:\"#303a48\"};\n const W=Math.max(150,context.panel.chart.getWidth()||250),H=Math.max(70,context.panel.chart.getHeight()||160), G=[];\n const scale=Math.min(1.1,Math.max(.85,W/410));const font=(size,weight=400)=>`${weight} ${Math.round(size*scale)}px Inter, system-ui, sans-serif`;\n function rect(x,y,w,h,fill,stroke=\"transparent\",r=10,z=0){G.push({type:\"rect\",silent:true,z,shape:{x,y,width:Math.max(0,w),height:Math.max(0,h),r},style:{fill,stroke,lineWidth:1}})}\n function txt(x,y,t,size=15,c=color.text,weight=400,align=\"left\"){G.push({type:\"text\",silent:true,z:5,x,y,style:{text:String(t),fill:c,font:font(size,weight),align,verticalAlign:\"top\"}})}\n function line(x1,y1,x2,y2,c=color.border){G.push({type:\"line\",silent:true,z:2,shape:{x1,y1,x2,y2},style:{stroke:c,lineWidth:1}})}\n function bar(x,y,w,p,c,h=9){rect(x,y,w,h,color.track,\"transparent\",h/2,1);if(p!==null&&Number.isFinite(p))rect(x,y,w*Math.min(100,Math.max(0,p))/100,h,c,\"transparent\",h/2,2)}\n function dot(x,y,c){G.push({type:\"circle\",silent:true,z:5,shape:{cx:x,cy:y,r:5},style:{fill:c}})}\n function base(extra={}){return {animation:false,backgroundColor:\"transparent\",graphic:G,...extra}}\n function rows(ref){const fs=frame(ref)?.fields||[];if(!fs.length)return [];const vv=fs.map(values),n=vv[0]?.length||0;return Array.from({length:n},(_,i)=>Object.fromEntries(fs.map((f,j)=>[f.name,vv[j][i]])))}\n function expectedHour(n){return new Date(boundary-n*hour).toISOString().slice(0,13).replace(/-/g,\"\").replace(\":\",\"\")}\n function varIs(name,expected){try{return context.grafana.replaceVariables(\"${\"+name+\":raw}\")===expected}catch{return false}}\n return {frame,values,field,col,scalar,color,W,H,G,scale,rect,txt,line,bar,dot,base,rows,now,boundary,hour,expectedHour,varIs};\n}\nfunction receiptCard(context){\n const {rows,color:c,W,H,rect,txt,base,now,boundary,hour}=core(context);\n const checks=[1,2].map(n=>{const rs=rows(\"RECEIPT\"+n);if(rs.length!==1)return null;const r=rs[0];return (r.accepted===0||r.accepted===1)&&r.slot*1000===boundary-n*hour&&Number.isFinite(r.checked_at)&&r.checked_at*1000<=now+60000&&now-r.checked_at*1000<=35*60000?r:null});\n const verified=checks.every(r=>r!==null),count=verified?checks[0].accepted+checks[1].accepted:null,sc=count===2?c.green:count===0?c.red:c.amber;\n rect(3,3,W-6,H-6,c.card,c.border);const pad=13,y=Math.max(8,Math.min(17,H*.10));\n txt(pad,6,\"ON-TIME RECEIPTS\",11,c.muted,600);\n txt(pad,y+15,verified?count+\" / 2\":\"UNKNOWN\",Math.min(29,W/7),sc,700);\n txt(pad,y+45,verified?(count===2?\"Both accepted\":count===1?\"One accepted\":\"Neither on time\"):\"Evidence unavailable\",Math.min(12,W/17),sc,600);\n const detail=verified?checks.map(r=>new Date(r.slot*1000).toISOString().slice(11,13)+\":00\").join(\" · \")+\" UTC\":\"Check receipt monitor\";\n txt(pad,y+64,detail,Math.min(11,W/19),c.muted);\n const stamp=verified?\"Checked \"+new Date(Math.min(...checks.map(r=>r.checked_at))*1000).toISOString().slice(11,16)+\" UTC\":\"No current verification\";\n txt(pad,H-17,stamp,Math.min(10,W/21),c.muted);\n return base();\n}\nreturn receiptCard(context);",
+        "google": {},
+        "map": "none",
+        "renderer": "svg",
+        "theme": "default"
+      },
+      "pluginVersion": "7.3.0",
+      "targets": [
+        {
+          "columns": [
+            {
+              "selector": "accepted",
+              "text": "accepted",
+              "type": "number"
+            },
+            {
+              "selector": "slot",
+              "text": "slot",
+              "type": "number"
+            },
+            {
+              "selector": "checked_at",
+              "text": "checked_at",
+              "type": "number"
+            }
+          ],
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "grafanacloud-infinity"
+          },
+          "format": "table",
+          "intervalMs": 1000,
+          "maxDataPoints": 43200,
+          "parser": "jq-backend",
+          "refId": "RECEIPT1",
+          "root_selector": "(((now/3600|floor)-1)*3600) as $hour | (\"crypto-hour-accepted-\"+($hour|strftime(\"%Y%m%dT%H\"))) as $name | if \"${receipt_hour1:raw}\" != $name then error(\"stale receipt window\") elif (.total_count|type)!=\"number\" or (.artifacts|type)!=\"array\" or .total_count != (.artifacts|length) then error(\"incomplete receipt listing\") elif .total_count == 0 then [{accepted:0}] elif .total_count != 1 then error(\"duplicate acceptance receipts\") else .artifacts[0] as $a | if $a.name != $name or $a.expired != false or (($a.digest // \"\")|test(\"^sha256:[0-9a-f]{64}$\")|not) or $a.workflow_run.head_branch != \"main\" or $a.workflow_run.repository_id != 1233729904 or $a.workflow_run.head_repository_id != 1233729904 or (($a.workflow_run.head_sha // \"\")|test(\"^[0-9a-f]{40}$\")|not) then error(\"invalid receipt metadata\") else ($a.created_at|fromdateiso8601) as $created | if $created < $hour or $created > now then error(\"invalid receipt timestamp\") else [{accepted:(if $created < ($hour+3600) then 1 else 0 end)}] end end end | map(. + {slot:$hour,checked_at:now})",
+          "source": "url",
+          "type": "json",
+          "url": "https://api.github.com/repos/8ft0-ai/crypto-pulse/actions/artifacts?name=${receipt_hour1:raw}&per_page=100",
+          "url_options": {
+            "method": "GET"
+          }
+        },
+        {
+          "columns": [
+            {
+              "selector": "accepted",
+              "text": "accepted",
+              "type": "number"
+            },
+            {
+              "selector": "slot",
+              "text": "slot",
+              "type": "number"
+            },
+            {
+              "selector": "checked_at",
+              "text": "checked_at",
+              "type": "number"
+            }
+          ],
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "grafanacloud-infinity"
+          },
+          "format": "table",
+          "intervalMs": 1000,
+          "maxDataPoints": 43200,
+          "parser": "jq-backend",
+          "refId": "RECEIPT2",
+          "root_selector": "(((now/3600|floor)-2)*3600) as $hour | (\"crypto-hour-accepted-\"+($hour|strftime(\"%Y%m%dT%H\"))) as $name | if \"${receipt_hour2:raw}\" != $name then error(\"stale receipt window\") elif (.total_count|type)!=\"number\" or (.artifacts|type)!=\"array\" or .total_count != (.artifacts|length) then error(\"incomplete receipt listing\") elif .total_count == 0 then [{accepted:0}] elif .total_count != 1 then error(\"duplicate acceptance receipts\") else .artifacts[0] as $a | if $a.name != $name or $a.expired != false or (($a.digest // \"\")|test(\"^sha256:[0-9a-f]{64}$\")|not) or $a.workflow_run.head_branch != \"main\" or $a.workflow_run.repository_id != 1233729904 or $a.workflow_run.head_repository_id != 1233729904 or (($a.workflow_run.head_sha // \"\")|test(\"^[0-9a-f]{40}$\")|not) then error(\"invalid receipt metadata\") else ($a.created_at|fromdateiso8601) as $created | if $created < $hour or $created > now then error(\"invalid receipt timestamp\") else [{accepted:(if $created < ($hour+3600) then 1 else 0 end)}] end end end | map(. + {slot:$hour,checked_at:now})",
+          "source": "url",
+          "type": "json",
+          "url": "https://api.github.com/repos/8ft0-ai/crypto-pulse/actions/artifacts?name=${receipt_hour2:raw}&per_page=100",
+          "url_options": {
+            "method": "GET"
+          }
+        }
+      ],
+      "title": "Ingestion receipts",
       "transparent": true,
       "type": "volkovlabs-echarts-panel"
     },
@@ -635,6 +743,108 @@
             "parser": "jq-backend",
             "refId": "variable",
             "root_selector": "[((now/3600|floor)*3600 as $h | (($h-168*3600)|strftime(\"%Y-%m-%dT%H:00:00Z\"))+\"..\"+(($h-85*3600)|strftime(\"%Y-%m-%dT%H:59:59Z\"))) as $v | {__text:$v,__value:$v}]",
+            "source": "inline",
+            "type": "json"
+          },
+          "query": "",
+          "queryType": "infinity"
+        },
+        "refresh": 2,
+        "skipUrlSync": true,
+        "sort": 0,
+        "type": "query"
+      },
+      {
+        "current": {
+          "selected": true,
+          "text": "crypto-hour-accepted-20261216T10",
+          "value": "crypto-hour-accepted-20261216T10"
+        },
+        "datasource": {
+          "type": "yesoreyeram-infinity-datasource",
+          "uid": "grafanacloud-infinity"
+        },
+        "definition": "Exact previous UTC hour receipt name",
+        "hide": 2,
+        "includeAll": false,
+        "label": "receipt_hour1",
+        "multi": false,
+        "name": "receipt_hour1",
+        "options": [],
+        "query": {
+          "infinityQuery": {
+            "columns": [
+              {
+                "selector": "__text",
+                "text": "__text",
+                "type": "string"
+              },
+              {
+                "selector": "__value",
+                "text": "__value",
+                "type": "string"
+              }
+            ],
+            "data": "{}",
+            "datasource": {
+              "type": "yesoreyeram-infinity-datasource",
+              "uid": "grafanacloud-infinity"
+            },
+            "format": "table",
+            "parser": "jq-backend",
+            "refId": "variable",
+            "root_selector": "[(\"crypto-hour-accepted-\"+(((now/3600|floor)-1)*3600|strftime(\"%Y%m%dT%H\"))) as $v | {__text:$v,__value:$v}]",
+            "source": "inline",
+            "type": "json"
+          },
+          "query": "",
+          "queryType": "infinity"
+        },
+        "refresh": 2,
+        "skipUrlSync": true,
+        "sort": 0,
+        "type": "query"
+      },
+      {
+        "current": {
+          "selected": true,
+          "text": "crypto-hour-accepted-20261216T09",
+          "value": "crypto-hour-accepted-20261216T09"
+        },
+        "datasource": {
+          "type": "yesoreyeram-infinity-datasource",
+          "uid": "grafanacloud-infinity"
+        },
+        "definition": "Exact previous UTC hour receipt name",
+        "hide": 2,
+        "includeAll": false,
+        "label": "receipt_hour2",
+        "multi": false,
+        "name": "receipt_hour2",
+        "options": [],
+        "query": {
+          "infinityQuery": {
+            "columns": [
+              {
+                "selector": "__text",
+                "text": "__text",
+                "type": "string"
+              },
+              {
+                "selector": "__value",
+                "text": "__value",
+                "type": "string"
+              }
+            ],
+            "data": "{}",
+            "datasource": {
+              "type": "yesoreyeram-infinity-datasource",
+              "uid": "grafanacloud-infinity"
+            },
+            "format": "table",
+            "parser": "jq-backend",
+            "refId": "variable",
+            "root_selector": "[(\"crypto-hour-accepted-\"+(((now/3600|floor)-2)*3600|strftime(\"%Y%m%dT%H\"))) as $v | {__text:$v,__value:$v}]",
             "source": "inline",
             "type": "json"
           },
