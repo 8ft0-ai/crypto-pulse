@@ -1,0 +1,665 @@
+{
+  "annotations": {
+    "list": []
+  },
+  "description": "Dark operational dashboard, independent status cards. Receipt alert telemetry is separate from acceptance receipt validation; Inspect the independent alert rules for receipt diagnostics. Current report and actual probe timestamps are visible.",
+  "editable": true,
+  "links": [
+    {
+      "targetBlank": false,
+      "title": "Site check",
+      "type": "link",
+      "url": "/a/grafana-synthetic-monitoring-app/checks/6318"
+    },
+    {
+      "targetBlank": false,
+      "title": "Alerts",
+      "type": "link",
+      "url": "/alerting/list"
+    },
+    {
+      "targetBlank": true,
+      "title": "Pilot #1268",
+      "type": "link",
+      "url": "https://github.com/8ft0-ai/crypto-pulse/issues/1268"
+    }
+  ],
+  "panels": [
+    {
+      "gridPos": {
+        "h": 2,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      },
+      "id": 7,
+      "options": {
+        "content": "<div style=\"display:flex;align-items:center;min-height:42px;padding:0 12px;font-family:Inter,system-ui,sans-serif;line-height:1.2\"><span style=\"font-size:26px;font-weight:700;color:#e9eef6\">CryptoPulse</span><span style=\"font-size:24px;color:#64748b;margin:0 12px\">|</span><span style=\"font-size:23px;font-weight:500;color:#c4cfdf\">Operational Health</span></div>",
+        "mode": "html"
+      },
+      "title": "",
+      "transparent": true,
+      "type": "text"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "grafanacloud-prom"
+      },
+      "description": "Alert state only. Direct acceptance receipts not verified here. Public API receipt failures are isolated in the original diagnostics.",
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 8,
+        "x": 0,
+        "y": 2
+      },
+      "id": 1,
+      "options": {
+        "baidu": {},
+        "editor": {
+          "format": "auto",
+          "height": 300
+        },
+        "editorMode": "code",
+        "gaode": {},
+        "getOption": "function core(context){\n const frames=context.panel.data.series||[], hour=3600000, now=Date.now(), boundary=Math.floor(now/hour)*hour;\n const frame=(ref)=>frames.find(f=>f.refId===ref||f.meta?.custom?.refId===ref);\n const values=f=>Array.isArray(f?.values)?f.values:(f?.values?.toArray?f.values.toArray():Array.from(f?.values||[]));\n const field=(ref,name)=>frame(ref)?.fields?.find(f=>f.name===name);\n const col=(ref,name)=>values(field(ref,name));\n const scalar=ref=>{const f=frame(ref)?.fields?.find(f=>f.type===\"number\");const a=values(f);const v=a[a.length-1];return typeof v===\"number\"&&Number.isFinite(v)?v:null};\n const color={bg:\"#11151c\",card:\"#171c24\",border:\"#2b3544\",text:\"#e9eef6\",muted:\"#a1aec2\",green:\"#55d77a\",amber:\"#f5b64d\",red:\"#fa6978\",blue:\"#66a9ff\",track:\"#303a48\"};\n const W=Math.max(320,context.panel.chart.getWidth()||1000),H=Math.max(70,context.panel.chart.getHeight()||160), G=[];\n const scale=Math.min(1.1,Math.max(.85,W/410));const font=(size,weight=400)=>`${weight} ${Math.round(size*scale)}px Inter, system-ui, sans-serif`;\n function rect(x,y,w,h,fill,stroke=\"transparent\",r=10,z=0){G.push({type:\"rect\",silent:true,z,shape:{x,y,width:Math.max(0,w),height:Math.max(0,h),r},style:{fill,stroke,lineWidth:1}})}\n function txt(x,y,t,size=15,c=color.text,weight=400,align=\"left\"){G.push({type:\"text\",silent:true,z:5,x,y,style:{text:String(t),fill:c,font:font(size,weight),align,verticalAlign:\"top\"}})}\n function line(x1,y1,x2,y2,c=color.border){G.push({type:\"line\",silent:true,z:2,shape:{x1,y1,x2,y2},style:{stroke:c,lineWidth:1}})}\n function bar(x,y,w,p,c,h=9){rect(x,y,w,h,color.track,\"transparent\",h/2,1);if(p!==null&&Number.isFinite(p))rect(x,y,w*Math.min(100,Math.max(0,p))/100,h,c,\"transparent\",h/2,2)}\n function dot(x,y,c){G.push({type:\"circle\",silent:true,z:5,shape:{cx:x,cy:y,r:5},style:{fill:c}})}\n function base(extra={}){return {animation:false,backgroundColor:\"transparent\",graphic:G,...extra}}\n function rows(ref){const fs=frame(ref)?.fields||[];if(!fs.length)return [];const vv=fs.map(values),n=vv[0]?.length||0;return Array.from({length:n},(_,i)=>Object.fromEntries(fs.map((f,j)=>[f.name,vv[j][i]])))}\n function expectedHour(n){return new Date(boundary-n*hour).toISOString().slice(0,13).replace(/-/g,\"\").replace(\":\",\"\")}\n function varIs(name,expected){try{return context.grafana.replaceVariables(\"${\"+name+\":raw}\")===expected}catch{return false}}\n return {frame,values,field,col,scalar,color,W,H,G,scale,rect,txt,line,bar,dot,base,rows,now,boundary,hour,expectedHour,varIs};\n}\nfunction coreCard(context){\n const {scalar,color:c,W,H,rect,txt,dot,base}=core(context);\n const a=scalar(\"ACTIVE\"),r=scalar(\"RECEIPT\"),p=scalar(\"PENDING\");\n const attention=a!==null&&a>0,unknown=a===null||p===null||r===null;\n const sc=attention?c.red:c.amber;\n rect(3,3,W-6,H-6,attention?\"#271c24\":\"#25221b\",attention?\"#5e3746\":\"#5c4c31\");\n const pad=17, fs=Math.min(26,W/14), y=Math.max(14,Math.min(24,H*.13));\n dot(pad+5,16,sc);txt(pad+17,9,\"CORE OPERATIONS\",12,c.muted,600);\n txt(pad,y+15,attention?\"Attention required\":unknown?\"Status unavailable\":\"Evidence incomplete\",fs,sc,700);\n txt(pad,y+51,a===null?\"Alert telemetry unavailable\":a+\" firing · \"+(p===null?\"?\":p)+\" pending\",14,c.text);\n txt(pad,y+73,r===null?\"Receipt monitor unknown\":r>0?\"Ingestion monitor alerting\":\"Receipts not directly verified\",Math.min(13,W/24),c.muted);\n txt(pad,H-20,\"Operational alert state, not source qualification\",Math.min(10,W/36),c.muted);\n return base();\n}\nreturn coreCard(context);",
+        "google": {},
+        "map": "none",
+        "renderer": "svg",
+        "theme": "default"
+      },
+      "pluginVersion": "7.3.0",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "grafanacloud-prom"
+          },
+          "expr": "sum(GRAFANA_ALERTS{project=\"cryptopulse\",grafana_alertstate=\"alerting\",monitor!=\"controlled-notification-test\"}) or vector(0)",
+          "instant": true,
+          "range": false,
+          "refId": "ACTIVE"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "grafanacloud-prom"
+          },
+          "expr": "sum(GRAFANA_ALERTS{project=\"cryptopulse\",grafana_alertstate=\"pending\",monitor!=\"controlled-notification-test\"}) or vector(0)",
+          "instant": true,
+          "range": false,
+          "refId": "PENDING"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "grafanacloud-prom"
+          },
+          "expr": "sum(GRAFANA_ALERTS{project=\"cryptopulse\",monitor=\"hourly-accepted\",grafana_alertstate=\"alerting\"}) or vector(0)",
+          "instant": true,
+          "range": false,
+          "refId": "RECEIPT"
+        }
+      ],
+      "title": "",
+      "transparent": true,
+      "type": "volkovlabs-echarts-panel"
+    },
+    {
+      "datasource": {
+        "type": "datasource",
+        "uid": "-- Mixed --"
+      },
+      "description": "Website status from a fresh synthetic probe. Ingestion receipt verification is deliberately separate from this card.",
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 8,
+        "x": 8,
+        "y": 2
+      },
+      "id": 5,
+      "options": {
+        "baidu": {},
+        "editor": {
+          "format": "auto",
+          "height": 300
+        },
+        "editorMode": "code",
+        "gaode": {},
+        "getOption": "function core(context){\n const frames=context.panel.data.series||[], hour=3600000, now=Date.now(), boundary=Math.floor(now/hour)*hour;\n const frame=(ref)=>frames.find(f=>f.refId===ref||f.meta?.custom?.refId===ref);\n const values=f=>Array.isArray(f?.values)?f.values:(f?.values?.toArray?f.values.toArray():Array.from(f?.values||[]));\n const field=(ref,name)=>frame(ref)?.fields?.find(f=>f.name===name);\n const col=(ref,name)=>values(field(ref,name));\n const scalar=ref=>{const f=frame(ref)?.fields?.find(f=>f.type===\"number\");const a=values(f);const v=a[a.length-1];return typeof v===\"number\"&&Number.isFinite(v)?v:null};\n const color={bg:\"#11151c\",card:\"#171c24\",border:\"#2b3544\",text:\"#e9eef6\",muted:\"#a1aec2\",green:\"#55d77a\",amber:\"#f5b64d\",red:\"#fa6978\",blue:\"#66a9ff\",track:\"#303a48\"};\n const W=Math.max(320,context.panel.chart.getWidth()||1000),H=Math.max(70,context.panel.chart.getHeight()||160), G=[];\n const scale=Math.min(1.1,Math.max(.85,W/410));const font=(size,weight=400)=>`${weight} ${Math.round(size*scale)}px Inter, system-ui, sans-serif`;\n function rect(x,y,w,h,fill,stroke=\"transparent\",r=10,z=0){G.push({type:\"rect\",silent:true,z,shape:{x,y,width:Math.max(0,w),height:Math.max(0,h),r},style:{fill,stroke,lineWidth:1}})}\n function txt(x,y,t,size=15,c=color.text,weight=400,align=\"left\"){G.push({type:\"text\",silent:true,z:5,x,y,style:{text:String(t),fill:c,font:font(size,weight),align,verticalAlign:\"top\"}})}\n function line(x1,y1,x2,y2,c=color.border){G.push({type:\"line\",silent:true,z:2,shape:{x1,y1,x2,y2},style:{stroke:c,lineWidth:1}})}\n function bar(x,y,w,p,c,h=9){rect(x,y,w,h,color.track,\"transparent\",h/2,1);if(p!==null&&Number.isFinite(p))rect(x,y,w*Math.min(100,Math.max(0,p))/100,h,c,\"transparent\",h/2,2)}\n function dot(x,y,c){G.push({type:\"circle\",silent:true,z:5,shape:{cx:x,cy:y,r:5},style:{fill:c}})}\n function base(extra={}){return {animation:false,backgroundColor:\"transparent\",graphic:G,...extra}}\n function rows(ref){const fs=frame(ref)?.fields||[];if(!fs.length)return [];const vv=fs.map(values),n=vv[0]?.length||0;return Array.from({length:n},(_,i)=>Object.fromEntries(fs.map((f,j)=>[f.name,vv[j][i]])))}\n function expectedHour(n){return new Date(boundary-n*hour).toISOString().slice(0,13).replace(/-/g,\"\").replace(\":\",\"\")}\n function varIs(name,expected){try{return context.grafana.replaceVariables(\"${\"+name+\":raw}\")===expected}catch{return false}}\n return {frame,values,field,col,scalar,color,W,H,G,scale,rect,txt,line,bar,dot,base,rows,now,boundary,hour,expectedHour,varIs};\n}\nfunction siteCard(context){\n const {scalar,color:c,W,H,rect,txt,line,dot,base,now}=core(context);\n const s=scalar(\"SITE\"),http=scalar(\"HTTP\"),lat=scalar(\"LAT\"),probe=scalar(\"PROBE\"),t=scalar(\"PROBE_TIME\");\n const fresh=t!==null&&t*1000<=now+60000&&now-t*1000<=35*60000;\n const valid=fresh&&(s===0||s===1),sc=!valid?c.amber:s===1?c.green:c.red;\n rect(3,3,W-6,H-6,c.card,c.border);const pad=17,y=Math.max(14,Math.min(24,H*.13)),mid=W*.54;\n txt(pad,9,\"WEBSITE\",12,c.muted,600);txt(mid+9,9,\"INGESTION\",12,c.muted,600);\n line(mid,12,mid,H-17);\n txt(pad,y+15,valid?(s===1?\"UP\":\"DOWN\"):\"UNKNOWN\",Math.min(30,W/11),sc,700);\n txt(pad,y+51,valid&&http!==null&&http>=0?\"HTTP \"+http:\"HTTP unavailable\",13,c.text);\n txt(pad,y+73,valid&&lat!==null&&lat>=0?Math.round(lat*1000)+\" ms\":\"Latency unavailable\",14,c.text,600);\n txt(mid+9,y+15,\"UNVERIFIED\",Math.min(20,W/21),c.amber,700);\n txt(mid+9,y+51,\"Accepted receipts\",12,c.muted);\n txt(mid+9,y+73,\"See monitor status\",12,c.muted);\n const stamp=fresh?new Date(t*1000).toISOString().slice(11,16)+\" UTC\":\"Probe time unknown\";\n txt(pad,H-20,(probe===null?\"?\":probe)+\" probes / 35m · \"+stamp,Math.min(10,W/31),c.muted);\n return base();\n}\nreturn siteCard(context);",
+        "google": {},
+        "map": "none",
+        "renderer": "svg",
+        "theme": "default"
+      },
+      "pluginVersion": "7.3.0",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "grafanacloud-prom"
+          },
+          "expr": "min((last_over_time(probe_success{job=\"cryptopulse-site-availability\",instance=\"https://8ft0-ai.github.io/crypto-pulse/\",probe=\"Sydney\"}[35m]) and on(instance,job,probe,config_version) topk(1,max_over_time(timestamp(probe_success{job=\"cryptopulse-site-availability\",instance=\"https://8ft0-ai.github.io/crypto-pulse/\",probe=\"Sydney\"})[35m:1m])))) or vector(-1)",
+          "instant": true,
+          "legendFormat": "Website",
+          "range": false,
+          "refId": "SITE"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "grafanacloud-prom"
+          },
+          "expr": "max((last_over_time(probe_http_status_code{job=\"cryptopulse-site-availability\",instance=\"https://8ft0-ai.github.io/crypto-pulse/\",probe=\"Sydney\"}[35m]) and on(instance,job,probe,config_version) topk(1,max_over_time(timestamp(probe_success{job=\"cryptopulse-site-availability\",instance=\"https://8ft0-ai.github.io/crypto-pulse/\",probe=\"Sydney\"})[35m:1m])))) or vector(-1)",
+          "instant": true,
+          "legendFormat": "HTTP response",
+          "range": false,
+          "refId": "HTTP"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "grafanacloud-prom"
+          },
+          "expr": "max((last_over_time(probe_duration_seconds{job=\"cryptopulse-site-availability\",instance=\"https://8ft0-ai.github.io/crypto-pulse/\",probe=\"Sydney\"}[35m]) and on(instance,job,probe,config_version) topk(1,max_over_time(timestamp(probe_success{job=\"cryptopulse-site-availability\",instance=\"https://8ft0-ai.github.io/crypto-pulse/\",probe=\"Sydney\"})[35m:1m])))) or vector(-1)",
+          "instant": true,
+          "legendFormat": "Latency",
+          "range": false,
+          "refId": "LAT"
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "grafanacloud-logs"
+          },
+          "expr": "sum(count_over_time({source=\"synthetic-monitoring-agent\",job=\"cryptopulse-site-availability\",instance=\"https://8ft0-ai.github.io/crypto-pulse/\",probe=\"Sydney\"} | logfmt | __error__ = \"\" | msg=~\"Check (succeeded|failed)\" [35m])) or vector(0)",
+          "instant": true,
+          "intervalMs": 1000,
+          "legendFormat": "Completed probes · 35 min",
+          "maxDataPoints": 43200,
+          "queryType": "instant",
+          "range": false,
+          "refId": "PROBE"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "grafanacloud-prom"
+          },
+          "expr": "max(max_over_time(timestamp(probe_success{job=\"cryptopulse-site-availability\",instance=\"https://8ft0-ai.github.io/crypto-pulse/\",probe=\"Sydney\"})[35m:1m]))",
+          "instant": true,
+          "range": false,
+          "refId": "PROBE_TIME"
+        }
+      ],
+      "title": "",
+      "transparent": true,
+      "type": "volkovlabs-echarts-panel"
+    },
+    {
+      "datasource": {
+        "type": "datasource",
+        "uid": "-- Mixed --"
+      },
+      "description": "Manifest freshness and authenticated latest Pages workflow conclusion.",
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 8,
+        "x": 16,
+        "y": 2
+      },
+      "id": 6,
+      "options": {
+        "baidu": {},
+        "editor": {
+          "format": "auto",
+          "height": 300
+        },
+        "editorMode": "code",
+        "gaode": {},
+        "getOption": "function core(context){\n const frames=context.panel.data.series||[], hour=3600000, now=Date.now(), boundary=Math.floor(now/hour)*hour;\n const frame=(ref)=>frames.find(f=>f.refId===ref||f.meta?.custom?.refId===ref);\n const values=f=>Array.isArray(f?.values)?f.values:(f?.values?.toArray?f.values.toArray():Array.from(f?.values||[]));\n const field=(ref,name)=>frame(ref)?.fields?.find(f=>f.name===name);\n const col=(ref,name)=>values(field(ref,name));\n const scalar=ref=>{const f=frame(ref)?.fields?.find(f=>f.type===\"number\");const a=values(f);const v=a[a.length-1];return typeof v===\"number\"&&Number.isFinite(v)?v:null};\n const color={bg:\"#11151c\",card:\"#171c24\",border:\"#2b3544\",text:\"#e9eef6\",muted:\"#a1aec2\",green:\"#55d77a\",amber:\"#f5b64d\",red:\"#fa6978\",blue:\"#66a9ff\",track:\"#303a48\"};\n const W=Math.max(320,context.panel.chart.getWidth()||1000),H=Math.max(70,context.panel.chart.getHeight()||160), G=[];\n const scale=Math.min(1.1,Math.max(.85,W/410));const font=(size,weight=400)=>`${weight} ${Math.round(size*scale)}px Inter, system-ui, sans-serif`;\n function rect(x,y,w,h,fill,stroke=\"transparent\",r=10,z=0){G.push({type:\"rect\",silent:true,z,shape:{x,y,width:Math.max(0,w),height:Math.max(0,h),r},style:{fill,stroke,lineWidth:1}})}\n function txt(x,y,t,size=15,c=color.text,weight=400,align=\"left\"){G.push({type:\"text\",silent:true,z:5,x,y,style:{text:String(t),fill:c,font:font(size,weight),align,verticalAlign:\"top\"}})}\n function line(x1,y1,x2,y2,c=color.border){G.push({type:\"line\",silent:true,z:2,shape:{x1,y1,x2,y2},style:{stroke:c,lineWidth:1}})}\n function bar(x,y,w,p,c,h=9){rect(x,y,w,h,color.track,\"transparent\",h/2,1);if(p!==null&&Number.isFinite(p))rect(x,y,w*Math.min(100,Math.max(0,p))/100,h,c,\"transparent\",h/2,2)}\n function dot(x,y,c){G.push({type:\"circle\",silent:true,z:5,shape:{cx:x,cy:y,r:5},style:{fill:c}})}\n function base(extra={}){return {animation:false,backgroundColor:\"transparent\",graphic:G,...extra}}\n function rows(ref){const fs=frame(ref)?.fields||[];if(!fs.length)return [];const vv=fs.map(values),n=vv[0]?.length||0;return Array.from({length:n},(_,i)=>Object.fromEntries(fs.map((f,j)=>[f.name,vv[j][i]])))}\n function expectedHour(n){return new Date(boundary-n*hour).toISOString().slice(0,13).replace(/-/g,\"\").replace(\":\",\"\")}\n function varIs(name,expected){try{return context.grafana.replaceVariables(\"${\"+name+\":raw}\")===expected}catch{return false}}\n return {frame,values,field,col,scalar,color,W,H,G,scale,rect,txt,line,bar,dot,base,rows,now,boundary,hour,expectedHour,varIs};\n}\nfunction publicationCard(context){\n const {scalar,color:c,W,H,rect,txt,dot,base,rows,now}=core(context);\n const age=scalar(\"AGE\"),page=rows(\"PAGES\").filter(r=>r.head_branch===\"main\"&&/^[a-f0-9]{40}$/.test(r.head_sha||\"\")&&Number.isFinite(+r.created_at)&&+r.created_at<=now).sort((a,b)=>+b.created_at-+a.created_at)[0];\n let status=null;if(page){if(page.status===\"completed\")status=page.conclusion===\"success\"?0:1;else if([\"queued\",\"in_progress\",\"requested\",\"waiting\",\"pending\"].includes(page.status))status=now-+page.created_at>2700000?1:2}\n const sc=status===0?c.green:status===1?c.red:c.amber;rect(3,3,W-6,H-6,c.card,c.border);const pad=17,y=Math.max(14,Math.min(24,H*.13));\n txt(pad,9,\"PUBLICATION\",12,c.muted,600);\n txt(pad,y+15,age!==null&&age>=0?age.toFixed(1)+\" h age\":\"UNKNOWN\",Math.min(32,W/11),age===null||age<0?c.amber:age>30?c.red:c.text,700);\n dot(pad+5,y+60,sc);txt(pad+16,y+51,status===0?\"Pages verification passed\":status===1?\"Pages verification failed\":status===2?\"Pages verification pending\":\"Pages evidence unavailable\",Math.min(14,W/25),sc,600);\n txt(pad,y+73,\"Daily freshness target ≤30 h\",11,c.muted);\n txt(pad,H-20,age!==null&&age>=0?\"Evidence cutoff: \"+new Date(now-age*3600000).toISOString().slice(0,16).replace(\"T\",\" \")+\" UTC\":\"Evidence cutoff unavailable\",Math.min(10,W/34),c.muted);\n return base();\n}\nreturn publicationCard(context);",
+        "google": {},
+        "map": "none",
+        "renderer": "svg",
+        "theme": "default"
+      },
+      "pluginVersion": "7.3.0",
+      "targets": [
+        {
+          "columns": [
+            {
+              "selector": "age_hours",
+              "text": "Evidence age",
+              "type": "number"
+            }
+          ],
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "grafanacloud-infinity"
+          },
+          "format": "table",
+          "intervalMs": 1000,
+          "maxDataPoints": 43200,
+          "parser": "jq-backend",
+          "refId": "AGE",
+          "root_selector": "[if (.latest.metadata.report_type == \"crypto_daily_consolidation\" and .latest.metadata.cadence == \"daily\" and (.latest.metadata.quality_status == \"valid-ok\" or .latest.metadata.quality_status == \"valid-degraded\") and (.latest.metadata.evidence_cutoff_utc | type) == \"string\") then ((now - (.latest.metadata.evidence_cutoff_utc | fromdateiso8601))/3600) as $age | if $age < 0 then error(\"future evidence cutoff\") else {age_hours:$age} end else error(\"missing or invalid daily report\") end]",
+          "source": "url",
+          "type": "json",
+          "url": "https://8ft0-ai.github.io/crypto-pulse/manifest.json",
+          "url_options": {
+            "method": "GET"
+          }
+        },
+        {
+          "datasource": {
+            "type": "grafana-github-datasource",
+            "uid": "bg2k6opt3p5oge"
+          },
+          "options": {
+            "branch": "main",
+            "workflow": "pages.yml"
+          },
+          "owner": "8ft0-ai",
+          "queryType": "Workflow_Runs",
+          "refId": "PAGES",
+          "repository": "crypto-pulse"
+        }
+      ],
+      "title": "",
+      "transparent": true,
+      "type": "volkovlabs-echarts-panel"
+    },
+    {
+      "datasource": {
+        "type": "datasource",
+        "uid": "-- Mixed --"
+      },
+      "description": "Dispatch: authenticated correlated GitHub arrivals, validated distinct completed UTC slots; incomplete result shown as observed count only. Promotion: existing validated 12-hour groups. No fabricated history.",
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 0,
+        "y": 6
+      },
+      "id": 2,
+      "options": {
+        "baidu": {},
+        "editor": {
+          "format": "auto",
+          "height": 300
+        },
+        "editorMode": "code",
+        "gaode": {},
+        "getOption": "function core(context){\n const frames=context.panel.data.series||[], hour=3600000, now=Date.now(), boundary=Math.floor(now/hour)*hour;\n const frame=(ref)=>frames.find(f=>f.refId===ref||f.meta?.custom?.refId===ref);\n const values=f=>Array.isArray(f?.values)?f.values:(f?.values?.toArray?f.values.toArray():Array.from(f?.values||[]));\n const field=(ref,name)=>frame(ref)?.fields?.find(f=>f.name===name);\n const col=(ref,name)=>values(field(ref,name));\n const scalar=ref=>{const f=frame(ref)?.fields?.find(f=>f.type===\"number\");const a=values(f);const v=a[a.length-1];return typeof v===\"number\"&&Number.isFinite(v)?v:null};\n const color={bg:\"#11151c\",card:\"#171c24\",border:\"#2b3544\",text:\"#e9eef6\",muted:\"#a1aec2\",green:\"#55d77a\",amber:\"#f5b64d\",red:\"#fa6978\",blue:\"#66a9ff\",track:\"#303a48\"};\n const W=Math.max(320,context.panel.chart.getWidth()||1000),H=Math.max(160,context.panel.chart.getHeight()||280), G=[];\n const scale=Math.min(1.2,Math.max(.65,W/650));const font=(size,weight=400)=>`${weight} ${Math.round(size*scale)}px Inter, system-ui, sans-serif`;\n function rect(x,y,w,h,fill,stroke=\"transparent\",r=10,z=0){G.push({type:\"rect\",silent:true,z,shape:{x,y,width:Math.max(0,w),height:Math.max(0,h),r},style:{fill,stroke,lineWidth:1}})}\n function txt(x,y,t,size=15,c=color.text,weight=400,align=\"left\"){G.push({type:\"text\",silent:true,z:5,x,y,style:{text:String(t),fill:c,font:font(size,weight),align,verticalAlign:\"top\"}})}\n function line(x1,y1,x2,y2,c=color.border){G.push({type:\"line\",silent:true,z:2,shape:{x1,y1,x2,y2},style:{stroke:c,lineWidth:1}})}\n function bar(x,y,w,p,c,h=9){rect(x,y,w,h,color.track,\"transparent\",h/2,1);if(p!==null&&Number.isFinite(p))rect(x,y,w*Math.min(100,Math.max(0,p))/100,h,c,\"transparent\",h/2,2)}\n function dot(x,y,c){G.push({type:\"circle\",silent:true,z:5,shape:{cx:x,cy:y,r:5},style:{fill:c}})}\n function base(extra={}){return {animation:false,backgroundColor:\"transparent\",graphic:G,...extra}}\n function rows(ref){const fs=frame(ref)?.fields||[];if(!fs.length)return [];const vv=fs.map(values),n=vv[0]?.length||0;return Array.from({length:n},(_,i)=>Object.fromEntries(fs.map((f,j)=>[f.name,vv[j][i]])))}\n function expectedHour(n){return new Date(boundary-n*hour).toISOString().slice(0,13).replace(/-/g,\"\").replace(\":\",\"\")}\n function varIs(name,expected){try{return context.grafana.replaceVariables(\"${\"+name+\":raw}\")===expected}catch{return false}}\n return {frame,values,field,col,scalar,color,W,H,G,scale,rect,txt,line,bar,dot,base,rows,now,boundary,hour,expectedHour,varIs};\n}\nfunction reliabilityChart(context){\n const {rows,col,color:c,W,H,rect,txt,bar,base,now,boundary,hour}=core(context);\n const start=boundary-168*hour,slots=new Set();\n for(const r of rows(\"DISPATCH\")){const t=+r.created_at;if(!Number.isFinite(t)||t<start||t>=boundary)continue;const h=Math.floor(t/hour)*hour, stamp=new Date(h).toISOString().slice(0,13).replace(/[-T]/g,\"\");if(r.head_branch===\"main\"&&r.event===\"workflow_dispatch\"&&r.name===\"Crypto source ingestion cp-\"+stamp&&t>=h+420000&&t<h+1800000)slots.add(h)}\n const knownDispatch=slots.size===168;\n const p=new Map();\n for(const ref of [\"PR_NEW\",\"PR_OLD\"]){const ts=col(ref,\"time\"),vs=col(ref,\"Promotion\");for(let i=0;i<ts.length;i++){let t=+ts[i],v=vs[i];if(Number.isFinite(t)&&typeof v===\"number\"&&Number.isFinite(v)&&v>=0&&v<=100&&Math.abs(v*12/100-Math.round(v*12/100))<1e-5)p.set(t,v)}}\n const times=Array.from({length:14},(_,i)=>start+i*12*hour),complete=times.every(t=>p.has(t)),vals=times.map(t=>p.get(t)??null),dispatch=knownDispatch?100:null,promotion=complete?vals.reduce((a,b)=>a+b,0)/14:null;\n rect(4,4,W-8,H-8,c.card,c.border);\n const pad=20,top=19;txt(pad,top,\"Seven-day reliability\",22,c.text,700);txt(pad,top+29,\"Completed UTC hours · target ≥95%\",12,c.muted);\n const y1=65,y2=y1+32,bx=W*.45,bw=W*.31;\n function stat(label,v,count,y){txt(pad,y,label,15,c.text,600);const color=v===null?c.amber:v>=95?c.green:c.red;txt(W*.40,y-2,v===null?\"—\":v.toFixed(1)+\"%\",20,color,700,\"right\");bar(bx,y+7,bw,v,color,10);txt(W-pad,y+2,count,12,c.muted,400,\"right\")}\n stat(\"Dispatch\",dispatch,slots.size+\"/168 h\",y1);stat(\"Promotion\",promotion,complete?Math.round(promotion*168/100)+\"/168 h\":\"Incomplete\",y2);\n const chartTop=y2+37;\n const dseries=times.map(t=>knownDispatch?100:null);\n return base({grid:{left:48,right:22,top:chartTop,bottom:68,containLabel:false},xAxis:{type:\"category\",data:times.map(t=>new Date(t).toISOString().slice(5,10)+\" \"+new Date(t).toISOString().slice(11,13)+\":00\"),axisLabel:{color:c.muted,fontSize:10,interval:3,hideOverlap:true,margin:10},axisLine:{lineStyle:{color:c.border}},axisTick:{show:false}},yAxis:{type:\"value\",min:Math.max(0,Math.min(90,...vals.filter(v=>v!==null))-2),max:100,axisLabel:{color:c.muted,formatter:\"{value}%\",fontSize:10},splitLine:{lineStyle:{color:c.border}}},legend:{bottom:12,textStyle:{color:c.muted,fontSize:11},data:[\"Dispatch\",\"Promotion\"]},tooltip:{trigger:\"axis\",confine:true},series:[{name:\"Dispatch\",type:\"line\",data:dseries,itemStyle:{color:c.green},symbolSize:5,connectNulls:false,lineStyle:{width:2}},{name:\"Promotion\",type:\"line\",data:vals,itemStyle:{color:c.blue},symbolSize:5,connectNulls:false,lineStyle:{width:2},areaStyle:{opacity:.08},markLine:{silent:true,symbol:[\"none\",\"none\"],animation:false,lineStyle:{color:\"#a1aec2\",type:\"dashed\",width:1,opacity:.65},label:{show:true,formatter:\"95% target\",position:\"insideEndTop\",color:\"#a1aec2\",fontSize:10},data:[{yAxis:95}]}}]});\n}\nreturn reliabilityChart(context);",
+        "google": {},
+        "map": "none",
+        "renderer": "svg",
+        "theme": "default"
+      },
+      "pluginVersion": "7.3.0",
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-github-datasource",
+            "uid": "bg2k6opt3p5oge"
+          },
+          "options": {
+            "branch": "main",
+            "workflow": "ingest-crypto-sources.yml"
+          },
+          "owner": "8ft0-ai",
+          "queryType": "Workflow_Runs",
+          "refId": "DISPATCH",
+          "repository": "crypto-pulse"
+        },
+        {
+          "columns": [
+            {
+              "selector": "time",
+              "text": "time",
+              "type": "timestamp"
+            },
+            {
+              "selector": "Promotion",
+              "text": "Promotion",
+              "type": "number"
+            }
+          ],
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "grafanacloud-infinity"
+          },
+          "format": "timeseries",
+          "intervalMs": 1000,
+          "maxDataPoints": 43200,
+          "parser": "jq-backend",
+          "refId": "PR_NEW",
+          "root_selector": "((now/3600|floor)*3600) as $nowhour | ($nowhour-84*3600) as $start | ($nowhour-1*3600) as $end | if .incomplete_results != false or (.items|type)!=\"array\" or (.total_count|type)!=\"number\" or .total_count != (.items|length) or .total_count > 100 then error(\"incomplete promotion listing\") else [.items[] | (.created_at|fromdateiso8601) as $t | ($t/3600|floor)*3600 as $hour | if $hour < $start or $hour > $end then error(\"promotion outside requested window\") else . end | (.title|capture(\"^Promote accepted hourly crypto source (?<run>[0-9]+)$\")) as $title | select(.body|contains(\"Immutable ingestion run: \"+$title.run+\", attempt \")) | select(.body|test(\"Snapshot SHA-256: `[0-9a-f]{64}`\")) | (.body|capture(\"Exact source path: `data/crypto/hourly/(?<date>[0-9]{4}/[0-9]{2}/[0-9]{2})/(?<hh>[0-9]{2})(?<mm>[0-9]{2})_(?<tz>AEDT|AEST|UTC)_source_snapshot\\\\.json`\")) as $p | (($p.date+\"/\"+$p.hh+\":\"+ $p.mm)|strptime(\"%Y/%m/%d/%H:%M\")|mktime) - (if $p.tz==\"AEDT\" then 39600 elif $p.tz==\"AEST\" then 36000 else 0 end) as $capture | (.pull_request.merged_at|fromdateiso8601) as $merged | select(($capture/3600|floor)*3600 == $hour and $merged >= $t and $merged < ($hour+3600)) | $hour] | unique |  . as $slots | [range(0;7) as $i | ($start+$i*43200) as $bucket | {time:($bucket|todateiso8601),Promotion:(([$slots[]|select(. >= $bucket and . < ($bucket+43200))]|length)/12*100)}] end",
+          "source": "url",
+          "type": "json",
+          "url": "https://api.github.com/search/issues?q=repo:8ft0-ai/crypto-pulse+is:pr+is:merged+base:main+%22Promote+accepted+hourly+crypto+source%22+in:title+created:${recent84:raw}&per_page=100",
+          "url_options": {
+            "method": "GET"
+          }
+        },
+        {
+          "columns": [
+            {
+              "selector": "time",
+              "text": "time",
+              "type": "timestamp"
+            },
+            {
+              "selector": "Promotion",
+              "text": "Promotion",
+              "type": "number"
+            }
+          ],
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "grafanacloud-infinity"
+          },
+          "format": "timeseries",
+          "intervalMs": 1000,
+          "maxDataPoints": 43200,
+          "parser": "jq-backend",
+          "refId": "PR_OLD",
+          "root_selector": "((now/3600|floor)*3600) as $nowhour | ($nowhour-168*3600) as $start | ($nowhour-85*3600) as $end | if .incomplete_results != false or (.items|type)!=\"array\" or (.total_count|type)!=\"number\" or .total_count != (.items|length) or .total_count > 100 then error(\"incomplete promotion listing\") else [.items[] | (.created_at|fromdateiso8601) as $t | ($t/3600|floor)*3600 as $hour | if $hour < $start or $hour > $end then error(\"promotion outside requested window\") else . end | (.title|capture(\"^Promote accepted hourly crypto source (?<run>[0-9]+)$\")) as $title | select(.body|contains(\"Immutable ingestion run: \"+$title.run+\", attempt \")) | select(.body|test(\"Snapshot SHA-256: `[0-9a-f]{64}`\")) | (.body|capture(\"Exact source path: `data/crypto/hourly/(?<date>[0-9]{4}/[0-9]{2}/[0-9]{2})/(?<hh>[0-9]{2})(?<mm>[0-9]{2})_(?<tz>AEDT|AEST|UTC)_source_snapshot\\\\.json`\")) as $p | (($p.date+\"/\"+$p.hh+\":\"+ $p.mm)|strptime(\"%Y/%m/%d/%H:%M\")|mktime) - (if $p.tz==\"AEDT\" then 39600 elif $p.tz==\"AEST\" then 36000 else 0 end) as $capture | (.pull_request.merged_at|fromdateiso8601) as $merged | select(($capture/3600|floor)*3600 == $hour and $merged >= $t and $merged < ($hour+3600)) | $hour] | unique |  . as $slots | [range(0;7) as $i | ($start+$i*43200) as $bucket | {time:($bucket|todateiso8601),Promotion:(([$slots[]|select(. >= $bucket and . < ($bucket+43200))]|length)/12*100)}] end",
+          "source": "url",
+          "type": "json",
+          "url": "https://api.github.com/search/issues?q=repo:8ft0-ai/crypto-pulse+is:pr+is:merged+base:main+%22Promote+accepted+hourly+crypto+source%22+in:title+created:${older84:raw}&per_page=100",
+          "url_options": {
+            "method": "GET"
+          }
+        }
+      ],
+      "title": "",
+      "transparent": true,
+      "type": "volkovlabs-echarts-panel"
+    },
+    {
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "grafanacloud-infinity"
+      },
+      "description": "Read current expected committed raw report directly. Conditional projection repeats the previously accepted coverage calculation using report missing ranges, not a qualification decision.",
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 12,
+        "y": 6
+      },
+      "hideTimeOverride": true,
+      "id": 3,
+      "options": {
+        "baidu": {},
+        "editor": {
+          "format": "auto",
+          "height": 300
+        },
+        "editorMode": "code",
+        "gaode": {},
+        "getOption": "function core(context){\n const frames=context.panel.data.series||[], hour=3600000, now=Date.now(), boundary=Math.floor(now/hour)*hour;\n const frame=(ref)=>frames.find(f=>f.refId===ref||f.meta?.custom?.refId===ref);\n const values=f=>Array.isArray(f?.values)?f.values:(f?.values?.toArray?f.values.toArray():Array.from(f?.values||[]));\n const field=(ref,name)=>frame(ref)?.fields?.find(f=>f.name===name);\n const col=(ref,name)=>values(field(ref,name));\n const scalar=ref=>{const f=frame(ref)?.fields?.find(f=>f.type===\"number\");const a=values(f);const v=a[a.length-1];return typeof v===\"number\"&&Number.isFinite(v)?v:null};\n const color={bg:\"#11151c\",card:\"#171c24\",border:\"#2b3544\",text:\"#e9eef6\",muted:\"#a1aec2\",green:\"#55d77a\",amber:\"#f5b64d\",red:\"#fa6978\",blue:\"#66a9ff\",track:\"#303a48\"};\n const W=Math.max(320,context.panel.chart.getWidth()||1000),H=Math.max(160,context.panel.chart.getHeight()||280), G=[];\n const scale=Math.min(1.2,Math.max(.65,W/650));const font=(size,weight=400)=>`${weight} ${Math.round(size*scale)}px Inter, system-ui, sans-serif`;\n function rect(x,y,w,h,fill,stroke=\"transparent\",r=10,z=0){G.push({type:\"rect\",silent:true,z,shape:{x,y,width:Math.max(0,w),height:Math.max(0,h),r},style:{fill,stroke,lineWidth:1}})}\n function txt(x,y,t,size=15,c=color.text,weight=400,align=\"left\"){G.push({type:\"text\",silent:true,z:5,x,y,style:{text:String(t),fill:c,font:font(size,weight),align,verticalAlign:\"top\"}})}\n function line(x1,y1,x2,y2,c=color.border){G.push({type:\"line\",silent:true,z:2,shape:{x1,y1,x2,y2},style:{stroke:c,lineWidth:1}})}\n function bar(x,y,w,p,c,h=9){rect(x,y,w,h,color.track,\"transparent\",h/2,1);if(p!==null&&Number.isFinite(p))rect(x,y,w*Math.min(100,Math.max(0,p))/100,h,c,\"transparent\",h/2,2)}\n function dot(x,y,c){G.push({type:\"circle\",silent:true,z:5,shape:{cx:x,cy:y,r:5},style:{fill:c}})}\n function base(extra={}){return {animation:false,backgroundColor:\"transparent\",graphic:G,...extra}}\n function rows(ref){const fs=frame(ref)?.fields||[];if(!fs.length)return [];const vv=fs.map(values),n=vv[0]?.length||0;return Array.from({length:n},(_,i)=>Object.fromEntries(fs.map((f,j)=>[f.name,vv[j][i]])))}\n function expectedHour(n){return new Date(boundary-n*hour).toISOString().slice(0,13).replace(/-/g,\"\").replace(\":\",\"\")}\n function varIs(name,expected){try{return context.grafana.replaceVariables(\"${\"+name+\":raw}\")===expected}catch{return false}}\n return {frame,values,field,col,scalar,color,W,H,G,scale,rect,txt,line,bar,dot,base,rows,now,boundary,hour,expectedHour,varIs};\n}\nfunction baselineChart(context){\n const {frame,values,color:c,W,H,rect,txt,line,bar,base,now,hour}=core(context);\n const f=frame(\"REPORT\")?.fields?.find(f=>f.type===\"string\"),lines=values(f).filter(x=>typeof x===\"string\"),s=lines.join(\"\\n\");\n const one=(re)=>{const m=[...s.matchAll(re)];return m.length===1?m[0][1]:null};\n const day=one(/^reporting_date_utc: \"(\\d{4}-\\d\\d-\\d\\d)\"$/gm),expected=new Date(now-27*hour).toISOString().slice(0,10);\n const gate=one(/^Baseline gate: \\*\\*([^*]+)\\*\\*\\.$/gm),focalStr=one(/^Fixed focal return ending ([^;]+);/gm),actualRaw=one(/^Common valid pairs: \\*\\*(\\d+)\\/720\\*\\*/gm),missingRaw=one(/^- Common: (.+)\\.$/gm);\n const actual=actualRaw===null?null:Number(actualRaw),focal=Date.parse(focalStr||\"\"),target=Date.parse(\"2027-01-05T23:00:00Z\");\n let valid=day===expected&&[\"adequate for descriptive comparison\",\"insufficient evidence\"].includes(gate)&&Number.isInteger(actual)&&actual>=0&&actual<=720&&focal===Date.parse(day+\"T23:00:00Z\");\n let projection=null,risk=null;\n if(valid&&focal>=target)risk=gate===\"insufficient evidence\";\n else if(valid&&missingRaw!==null){const missing=new Set();let rangesOK=true;\n for(const part of missingRaw===\"none\"?[]:missingRaw.split(\"; \")){const a=part.split(\" to \"),lo=Date.parse(a[0]),hi=Date.parse(a[a.length-1]);if(a.length>2||!Number.isFinite(lo)||!Number.isFinite(hi)||lo>hi||lo%hour||hi%hour||lo<focal-720*hour||hi>=focal){rangesOK=false;break}for(let x=lo;x<=hi;x+=hour){if(missing.has(x))rangesOK=false;missing.add(x)}}\n if(rangesOK&&missing.size===720-actual){const m=[...missing].filter(t=>t>=target-720*hour&&t<target).sort((a,b)=>a-b);projection=720-m.length;let dayMin=24,hourMin=30,maxGap=0,run=0,prev=null;for(let i=0;i<30;i++){const lo=target-720*hour+i*24*hour;dayMin=Math.min(dayMin,24-m.filter(t=>t>=lo&&t<lo+24*hour).length)}for(let i=0;i<24;i++)hourMin=Math.min(hourMin,30-m.filter(t=>new Date(t).getUTCHours()===i).length);for(const t of m){run=prev!==null&&t===prev+hour?run+1:1;maxGap=Math.max(maxGap,run);prev=t}risk=projection<684||dayMin<20||hourMin<27||maxGap>3}}\n rect(4,4,W-8,H-8,c.card,c.border);\n const p=20,half=W/2,top=19;txt(p,top,\"Scientific baseline\",22,c.text,700);txt(p,top+29,\"30-day qualified reference pairs\",12,c.muted);line(p,top+51,W-p,top+51);\n const yy=top+58;\n const a=valid?actual:null;\n function coverage(x,label,n,clr){txt(x,yy,label,13,c.muted,600);txt(x,yy+24,n===null?\"UNKNOWN\":n+\" / 720\",24,n===null?c.amber:c.text,700);txt(x,yy+55,n===null?\"Unavailable\":(n/720*100).toFixed(1)+\"% · reference pairs\",12,c.muted);bar(x,yy+72,half-p*1.6,n===null?null:n/720*100,clr,10)}\n coverage(p,\"ACTUAL\",a,a!==null&&a>=684?c.green:c.amber);coverage(half+10,\"PROJECTED\",projection,c.blue);line(half,yy,half,yy+84);\n const sep=Math.max(yy+105,H*.57);line(p,sep,W-p,sep);\n txt(p,sep+13,\"SCIENTIFIC GATE\",11,c.muted,600);txt(p,sep+34,valid?(gate===\"insufficient evidence\"?\"Insufficient evidence\":\"Adequate for comparison\"):\"UNKNOWN\",Math.min(22,W/28),valid&&gate===\"adequate for descriptive comparison\"?c.green:c.amber,700);\n txt(half+10,sep+13,\"TARGET MILESTONE\",11,c.muted,600);txt(half+10,sep+34,\"6 Jan 2027 · AEDT\",Math.min(22,W/28),c.text,700);\n txt(p,sep+72,valid?\"Report: \"+day+\" UTC\":\"Expected report unavailable\",11,c.muted);\n txt(half+10,sep+72,risk===null?\"Forecast unknown\":risk?\"Forecast at risk\":\"Conditional forecast on track\",Math.min(14,W/42),risk===null?c.amber:risk?c.red:c.green,600);\n return base();\n}\nreturn baselineChart(context);",
+        "google": {},
+        "map": "none",
+        "renderer": "svg",
+        "theme": "default"
+      },
+      "pluginVersion": "7.3.0",
+      "targets": [
+        {
+          "columns": [],
+          "csv_options": {
+            "delimiter": "\t",
+            "relax_column_count": true,
+            "skip_empty_lines": true
+          },
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "grafanacloud-infinity"
+          },
+          "format": "table",
+          "parser": "backend",
+          "refId": "REPORT",
+          "source": "url",
+          "type": "csv",
+          "url": "https://raw.githubusercontent.com/8ft0-ai/crypto-pulse/main/reports/crypto/daily/${__timeFrom:date:YYYY}/${__timeFrom:date:MM}/${__timeFrom:date:DD}/${__timeFrom:date:YYYY-MM-DD}_UTC.md",
+          "url_options": {
+            "method": "GET"
+          }
+        }
+      ],
+      "timeFrom": "27h",
+      "title": "",
+      "transparent": true,
+      "type": "volkovlabs-echarts-panel"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "grafanacloud-prom"
+      },
+      "description": "Live firing and pending Grafana alert instances, excluding controlled notification test. Zero does not establish that all rules have been evaluated.",
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 2,
+        "w": 24,
+        "x": 0,
+        "y": 15
+      },
+      "id": 4,
+      "options": {
+        "baidu": {},
+        "editor": {
+          "format": "auto",
+          "height": 300
+        },
+        "editorMode": "code",
+        "gaode": {},
+        "getOption": "function core(context){\n const frames=context.panel.data.series||[], hour=3600000, now=Date.now(), boundary=Math.floor(now/hour)*hour;\n const frame=(ref)=>frames.find(f=>f.refId===ref||f.meta?.custom?.refId===ref);\n const values=f=>Array.isArray(f?.values)?f.values:(f?.values?.toArray?f.values.toArray():Array.from(f?.values||[]));\n const field=(ref,name)=>frame(ref)?.fields?.find(f=>f.name===name);\n const col=(ref,name)=>values(field(ref,name));\n const scalar=ref=>{const f=frame(ref)?.fields?.find(f=>f.type===\"number\");const a=values(f);const v=a[a.length-1];return typeof v===\"number\"&&Number.isFinite(v)?v:null};\n const color={bg:\"#11151c\",card:\"#171c24\",border:\"#2b3544\",text:\"#e9eef6\",muted:\"#a1aec2\",green:\"#55d77a\",amber:\"#f5b64d\",red:\"#fa6978\",blue:\"#66a9ff\",track:\"#303a48\"};\n const W=Math.max(320,context.panel.chart.getWidth()||1000),H=Math.max(70,context.panel.chart.getHeight()||280), G=[];\n const scale=Math.min(1.2,Math.max(.65,W/650));const font=(size,weight=400)=>`${weight} ${Math.round(size*scale)}px Inter, system-ui, sans-serif`;\n function rect(x,y,w,h,fill,stroke=\"transparent\",r=10,z=0){G.push({type:\"rect\",silent:true,z,shape:{x,y,width:Math.max(0,w),height:Math.max(0,h),r},style:{fill,stroke,lineWidth:1}})}\n function txt(x,y,t,size=15,c=color.text,weight=400,align=\"left\"){G.push({type:\"text\",silent:true,z:5,x,y,style:{text:String(t),fill:c,font:font(size,weight),align,verticalAlign:\"top\"}})}\n function line(x1,y1,x2,y2,c=color.border){G.push({type:\"line\",silent:true,z:2,shape:{x1,y1,x2,y2},style:{stroke:c,lineWidth:1}})}\n function bar(x,y,w,p,c,h=9){rect(x,y,w,h,color.track,\"transparent\",h/2,1);if(p!==null&&Number.isFinite(p))rect(x,y,w*Math.min(100,Math.max(0,p))/100,h,c,\"transparent\",h/2,2)}\n function dot(x,y,c){G.push({type:\"circle\",silent:true,z:5,shape:{cx:x,cy:y,r:5},style:{fill:c}})}\n function base(extra={}){return {animation:false,backgroundColor:\"transparent\",graphic:G,...extra}}\n function rows(ref){const fs=frame(ref)?.fields||[];if(!fs.length)return [];const vv=fs.map(values),n=vv[0]?.length||0;return Array.from({length:n},(_,i)=>Object.fromEntries(fs.map((f,j)=>[f.name,vv[j][i]])))}\n function expectedHour(n){return new Date(boundary-n*hour).toISOString().slice(0,13).replace(/-/g,\"\").replace(\":\",\"\")}\n function varIs(name,expected){try{return context.grafana.replaceVariables(\"${\"+name+\":raw}\")===expected}catch{return false}}\n return {frame,values,field,col,scalar,color,W,H,G,scale,rect,txt,line,bar,dot,base,rows,now,boundary,hour,expectedHour,varIs};\n}\nfunction alertStrip(context){\n const {scalar,color:c,W,H,rect,txt,line,dot,base}=core(context);\n const a=scalar(\"ACTIVE\"),p=scalar(\"PENDING\"),r=scalar(\"RECEIPT\"),rp=scalar(\"RECEIPT_PENDING\");\n rect(3,3,W-6,H-6,c.card,c.border);const y=Math.max(10,(H-27)/2);\n const x1=W*.23,x2=W*.46,x3=W*.67;\n txt(18,y+4,\"ALERT SUMMARY\",14,c.text,700);line(x1-12,13,x1-12,H-13);\n dot(x1+6,y+12,a===null?c.amber:a>0?c.red:c.green);txt(x1+17,y+4,a===null?\"Firing unknown\":a+\" firing\",15,a===null?c.amber:a>0?c.red:c.text,600);\n dot(x2+6,y+12,p===null||p>0?c.amber:c.green);txt(x2+17,y+4,p===null?\"Pending unknown\":p+\" pending\",15,c.text,600);\n dot(x3+5,y+12,r===null||rp===null?c.amber:r>0?c.red:rp>0?c.amber:c.muted);\n txt(x3+16,y-3,r===null||rp===null?\"Receipt monitor unknown\":r>0?\"Receipt monitor firing\":rp>0?\"Receipt monitor pending\":\"No firing receipt alert\",Math.min(14,W/66),r>0?c.red:c.text,600);\n txt(x3+16,y+16,\"Active instances only · see Alerts\",Math.min(10,W/92),c.muted);\n return base();\n}\nreturn alertStrip(context);",
+        "google": {},
+        "map": "none",
+        "renderer": "svg",
+        "theme": "default"
+      },
+      "pluginVersion": "7.3.0",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "grafanacloud-prom"
+          },
+          "expr": "sum(GRAFANA_ALERTS{project=\"cryptopulse\",grafana_alertstate=\"alerting\",monitor!=\"controlled-notification-test\"}) or vector(0)",
+          "instant": true,
+          "range": false,
+          "refId": "ACTIVE"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "grafanacloud-prom"
+          },
+          "expr": "sum(GRAFANA_ALERTS{project=\"cryptopulse\",grafana_alertstate=\"pending\",monitor!=\"controlled-notification-test\"}) or vector(0)",
+          "instant": true,
+          "range": false,
+          "refId": "PENDING"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "grafanacloud-prom"
+          },
+          "expr": "sum(GRAFANA_ALERTS{project=\"cryptopulse\",monitor=\"hourly-accepted\",grafana_alertstate=\"alerting\"}) or vector(0)",
+          "instant": true,
+          "range": false,
+          "refId": "RECEIPT"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "grafanacloud-prom"
+          },
+          "expr": "sum(GRAFANA_ALERTS{project=\"cryptopulse\",monitor=\"hourly-accepted\",grafana_alertstate=\"pending\"}) or vector(0)",
+          "instant": true,
+          "range": false,
+          "refId": "RECEIPT_PENDING"
+        }
+      ],
+      "title": "",
+      "transparent": true,
+      "type": "volkovlabs-echarts-panel"
+    }
+  ],
+  "refresh": "30m",
+  "schemaVersion": 39,
+  "style": "dark",
+  "tags": [
+    "cryptopulse",
+    "monitoring",
+    "pilot",
+    "business-charts"
+  ],
+  "templating": {
+    "list": [
+      {
+        "current": {
+          "selected": true,
+          "text": "2026-12-12T22:00:00Z..2026-12-16T09:59:59Z",
+          "value": "2026-12-12T22:00:00Z..2026-12-16T09:59:59Z"
+        },
+        "datasource": {
+          "type": "yesoreyeram-infinity-datasource",
+          "uid": "grafanacloud-infinity"
+        },
+        "definition": "Current UTC window",
+        "hide": 2,
+        "includeAll": false,
+        "label": "recent84",
+        "multi": false,
+        "name": "recent84",
+        "options": [],
+        "query": {
+          "infinityQuery": {
+            "columns": [
+              {
+                "selector": "__text",
+                "text": "__text",
+                "type": "string"
+              },
+              {
+                "selector": "__value",
+                "text": "__value",
+                "type": "string"
+              }
+            ],
+            "data": "{}",
+            "datasource": {
+              "type": "yesoreyeram-infinity-datasource",
+              "uid": "grafanacloud-infinity"
+            },
+            "format": "table",
+            "parser": "jq-backend",
+            "refId": "variable",
+            "root_selector": "[((now/3600|floor)*3600 as $h | (($h-84*3600)|strftime(\"%Y-%m-%dT%H:00:00Z\"))+\"..\"+(($h-3600)|strftime(\"%Y-%m-%dT%H:59:59Z\"))) as $v | {__text:$v,__value:$v}]",
+            "source": "inline",
+            "type": "json"
+          },
+          "query": "",
+          "queryType": "infinity"
+        },
+        "refresh": 2,
+        "skipUrlSync": true,
+        "sort": 0,
+        "type": "query"
+      },
+      {
+        "current": {
+          "selected": true,
+          "text": "2026-12-09T10:00:00Z..2026-12-12T21:59:59Z",
+          "value": "2026-12-09T10:00:00Z..2026-12-12T21:59:59Z"
+        },
+        "datasource": {
+          "type": "yesoreyeram-infinity-datasource",
+          "uid": "grafanacloud-infinity"
+        },
+        "definition": "Current UTC window",
+        "hide": 2,
+        "includeAll": false,
+        "label": "older84",
+        "multi": false,
+        "name": "older84",
+        "options": [],
+        "query": {
+          "infinityQuery": {
+            "columns": [
+              {
+                "selector": "__text",
+                "text": "__text",
+                "type": "string"
+              },
+              {
+                "selector": "__value",
+                "text": "__value",
+                "type": "string"
+              }
+            ],
+            "data": "{}",
+            "datasource": {
+              "type": "yesoreyeram-infinity-datasource",
+              "uid": "grafanacloud-infinity"
+            },
+            "format": "table",
+            "parser": "jq-backend",
+            "refId": "variable",
+            "root_selector": "[((now/3600|floor)*3600 as $h | (($h-168*3600)|strftime(\"%Y-%m-%dT%H:00:00Z\"))+\"..\"+(($h-85*3600)|strftime(\"%Y-%m-%dT%H:59:59Z\"))) as $v | {__text:$v,__value:$v}]",
+            "source": "inline",
+            "type": "json"
+          },
+          "query": "",
+          "queryType": "infinity"
+        },
+        "refresh": 2,
+        "skipUrlSync": true,
+        "sort": 0,
+        "type": "query"
+      }
+    ]
+  },
+  "time": {
+    "from": "now-7d/h",
+    "to": "now"
+  },
+  "timepicker": {
+    "refresh_intervals": [
+      "30m",
+      "1h"
+    ]
+  },
+  "timezone": "utc",
+  "title": "CryptoPulse | Operational Health V3",
+  "uid": "cryptopulse-operations-v3",
+  "version": 0
+}
