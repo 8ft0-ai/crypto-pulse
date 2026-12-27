@@ -1,0 +1,297 @@
+{
+  "defi": {
+    "stablecoins": [
+      {
+        "change_1d_pct": null,
+        "change_7d_pct": null,
+        "circulating_usd": 169340625485.0365,
+        "id": "1",
+        "name": "Tether",
+        "peg_type": "peggedUSD",
+        "price_usd": 0.99924,
+        "symbol": "USDT"
+      },
+      {
+        "change_1d_pct": null,
+        "change_7d_pct": null,
+        "circulating_usd": 69283520862.01366,
+        "id": "2",
+        "name": "USD Coin",
+        "peg_type": "peggedUSD",
+        "price_usd": 0.9998395575000001,
+        "symbol": "USDC"
+      },
+      {
+        "change_1d_pct": null,
+        "change_7d_pct": null,
+        "circulating_usd": 5054543344.406302,
+        "id": "146",
+        "name": "Ethena USDe",
+        "peg_type": "peggedUSD",
+        "price_usd": 0.9998995124999999,
+        "symbol": "USDe"
+      },
+      {
+        "change_1d_pct": null,
+        "change_7d_pct": null,
+        "circulating_usd": 4755326959.886225,
+        "id": "209",
+        "name": "Sky Dollar",
+        "peg_type": "peggedUSD",
+        "price_usd": 0.9998747749999999,
+        "symbol": "USDS"
+      },
+      {
+        "change_1d_pct": null,
+        "change_7d_pct": null,
+        "circulating_usd": 3654196681.3656697,
+        "id": "5",
+        "name": "Dai",
+        "peg_type": "peggedUSD",
+        "price_usd": 1.0001241371616618,
+        "symbol": "DAI"
+      },
+      {
+        "change_1d_pct": null,
+        "change_7d_pct": null,
+        "circulating_usd": 3172349460.2481914,
+        "id": "250",
+        "name": "Ripple USD",
+        "peg_type": "peggedUSD",
+        "price_usd": 0.999884775,
+        "symbol": "RLUSD"
+      },
+      {
+        "change_1d_pct": null,
+        "change_7d_pct": null,
+        "circulating_usd": 2554810137.126774,
+        "id": "286",
+        "name": "Global Dollar",
+        "peg_type": "peggedUSD",
+        "price_usd": 0.9999494749999999,
+        "symbol": "USDG"
+      },
+      {
+        "change_1d_pct": null,
+        "change_7d_pct": null,
+        "circulating_usd": 2463475843.448017,
+        "id": "120",
+        "name": "PayPal USD",
+        "peg_type": "peggedUSD",
+        "price_usd": 0.999349925,
+        "symbol": "PYUSD"
+      },
+      {
+        "change_1d_pct": null,
+        "change_7d_pct": null,
+        "circulating_usd": 1971930942.9130592,
+        "id": "262",
+        "name": "World Liberty Financial USD",
+        "peg_type": "peggedUSD",
+        "price_usd": 0.9988602925,
+        "symbol": "USD1"
+      },
+      {
+        "change_1d_pct": null,
+        "change_7d_pct": null,
+        "circulating_usd": 1832659043.137664,
+        "id": "336",
+        "name": "United Stables",
+        "peg_type": "peggedUSD",
+        "price_usd": 1.000007698003793,
+        "symbol": "U"
+      }
+    ],
+    "total_tvl_date": "1798329600",
+    "total_tvl_usd": 124029795752
+  },
+  "errors": [],
+  "exchange_crosscheck": {
+    "selected": "coinbase_exchange",
+    "sources": {
+      "binance": [],
+      "bybit": [],
+      "coinbase_exchange": [
+        {
+          "ask": "50057.5",
+          "bid": "50057.49",
+          "pair": "BTC-USD",
+          "price": "50057.5",
+          "quote": "USD",
+          "source_time": "2026-12-27T20:07:17.913038325Z",
+          "symbol": "BTC",
+          "trade_id": 1203469432,
+          "volume_24h_base": "6327.1361005"
+        },
+        {
+          "ask": "1603.93",
+          "bid": "1603.92",
+          "pair": "ETH-USD",
+          "price": "1603.88",
+          "quote": "USD",
+          "source_time": "2026-12-27T20:07:12.611788496Z",
+          "symbol": "ETH",
+          "trade_id": 866248010,
+          "volume_24h_base": "57165.77585145"
+        },
+        {
+          "ask": "60.92",
+          "bid": "60.9",
+          "pair": "SOL-USD",
+          "price": "60.92",
+          "quote": "USD",
+          "source_time": "2026-12-27T20:07:15.101164380Z",
+          "symbol": "SOL",
+          "trade_id": 368258637,
+          "volume_24h_base": "350650.91957949"
+        }
+      ],
+      "cryptocompare": [],
+      "kraken": [],
+      "okx": []
+    },
+    "strategy": "first_successful"
+  },
+  "market": {
+    "assets": [
+      {
+        "change_1h_pct": 0.0601,
+        "change_24h_pct": 1.25063,
+        "change_7d_pct": 7.1406,
+        "id": "bitcoin",
+        "last_updated": "2026-12-27T20:06:55.000Z",
+        "market_cap_rank": 1,
+        "market_cap_usd": 1007404392210,
+        "name": "Bitcoin",
+        "price_usd": 50052,
+        "symbol": "BTC",
+        "volume_24h_usd": 15453100864
+      },
+      {
+        "change_1h_pct": 0.0283,
+        "change_24h_pct": 1.62529,
+        "change_7d_pct": 3.5863,
+        "id": "ethereum",
+        "last_updated": "2026-12-27T20:06:55.000Z",
+        "market_cap_rank": 2,
+        "market_cap_usd": 196307676177,
+        "name": "Ethereum",
+        "price_usd": 1604.2,
+        "symbol": "ETH",
+        "volume_24h_usd": 5097226050
+      },
+      {
+        "change_1h_pct": 0.0924,
+        "change_24h_pct": 1.15555,
+        "change_7d_pct": 1.1851,
+        "id": "solana",
+        "last_updated": "2026-12-27T20:06:55.000Z",
+        "market_cap_rank": 7,
+        "market_cap_usd": 36364114091,
+        "name": "Solana",
+        "price_usd": 60.94,
+        "symbol": "SOL",
+        "volume_24h_usd": 1121500848
+      }
+    ]
+  },
+  "quality": {
+    "blocking_issues": [],
+    "disabled_sources": [
+      "binance",
+      "bybit",
+      "cryptocompare"
+    ],
+    "non_blocking_warnings": [],
+    "optional_exchange_sources": [
+      "coinbase_exchange",
+      "kraken",
+      "okx"
+    ],
+    "required_sources": [
+      "coingecko",
+      "defillama"
+    ],
+    "status": "valid-ok"
+  },
+  "run": {
+    "cadence": "hourly",
+    "generated_at_local": "2026-12-28T07:07:17+11:00",
+    "generated_at_utc": "2026-12-27T20:07:17Z",
+    "observation_hour_utc": "2026-12-27T20:00:00Z",
+    "producer": "scripts/ingest_crypto_sources.py",
+    "timezone": "Australia/Sydney",
+    "timezone_abbreviation": "AEDT"
+  },
+  "schema_version": "0.2",
+  "sources": {
+    "binance": {
+      "reason": "GitHub-hosted runners returned HTTP 451",
+      "status": "skipped"
+    },
+    "bybit": {
+      "reason": "GitHub-hosted runners returned HTTP 403",
+      "status": "skipped"
+    },
+    "coinbase_exchange": {
+      "covered_symbols": [
+        "BTC",
+        "ETH",
+        "SOL"
+      ],
+      "endpoints": [
+        "/products/{product_id}/ticker"
+      ],
+      "fetched_at_utc": "2026-12-27T20:07:18Z",
+      "message": "Coinbase Exchange returned all configured exchange cross-check pairs",
+      "missing_symbols": [],
+      "pairs": {
+        "BTC": "BTC-USD",
+        "ETH": "ETH-USD",
+        "SOL": "SOL-USD"
+      },
+      "status": "ok",
+      "symbol_errors": [],
+      "symbols": [
+        "BTC",
+        "ETH",
+        "SOL"
+      ]
+    },
+    "coingecko": {
+      "asset_ids": [
+        "bitcoin",
+        "ethereum",
+        "solana"
+      ],
+      "endpoints": [
+        "/coins/markets"
+      ],
+      "fetched_at_utc": "2026-12-27T20:07:17Z",
+      "status": "ok",
+      "vs_currency": "usd"
+    },
+    "cryptocompare": {
+      "reason": "No-secrets MVP returned HTTP 401 without an API key",
+      "status": "skipped"
+    },
+    "defillama": {
+      "endpoints": [
+        "/charts",
+        "/stablecoins"
+      ],
+      "fetched_at_utc": "2026-12-27T20:07:17Z",
+      "status": "ok",
+      "warnings": []
+    },
+    "kraken": {
+      "reason": "not attempted after coinbase_exchange satisfied first_successful strategy",
+      "status": "skipped"
+    },
+    "okx": {
+      "reason": "not attempted after coinbase_exchange satisfied first_successful strategy",
+      "status": "skipped"
+    }
+  },
+  "warnings": []
+}
